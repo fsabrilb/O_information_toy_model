@@ -1,0 +1,16 @@
+# Python
+.ipynb_checkpoints
+*__pycache__/
+
+# vscode
+rsconnect/
+
+# local folders
+input_files/
+logs/
+output_files/df_*
+make_file_deployment.sh
+
+# local files
+Metadata.xlsx
+~$Metadata.xlsx
