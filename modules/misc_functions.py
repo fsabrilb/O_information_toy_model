@@ -67,41 +67,7 @@ def estimate_coefficient_of_determination(y: np.ndarray, y_fitted: np.ndarray):
     return 1 - z
 
 
-# Temporal fluctuation scaling (TFS) ----
-def temporal_fluctuation_scaling(
-    mean: np.ndarray,
-    coefficient_tfs: float,
-    exponent_tfs: float
-):
-    r"""Estimation of temporal fluctuation scaling (TFS) as the following
-    power-law
-
-    .. math::
-        \sigma^{2}(x)   &= K_{TFS}\left|\mu(x)\right|^{\alpha_{TFS}}
-
-    where $\mu(x)$ and $\sigma^{2}(x)$ are the cumulative mean and the
-    cumulative variance of the random variable $x(t)$.
-
-    Args
-    ---------------------------------------------------------------------------
-    mean : float np.ndarray
-        Mean of a sample in a time t or in a point x
-    coefficient_tfs : float
-        Coefficient for estimation of TFS as power-law
-    exponent_tfs : float
-        Exponent for estimation of TFS as power-law
-
-    Returns
-    ---------------------------------------------------------------------------
-    numpy array dtype float
-        Variance of the sample in a time t or in a point x estimated through
-        TFS
-    """
-
-    return coefficient_tfs * np.power(np.abs(mean), exponent_tfs)
-
-
-# Estimate Shannon entropy over a vector of probabilities ----
+# Estimate Renyi entropy over a vector of probabilities ----
 def estimate_renyi_entropy(x: np.ndarray, p: float):
     r"""Estimation of Renyi entropy defined as:
 
