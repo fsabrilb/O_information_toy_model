@@ -8,7 +8,7 @@ rsconnect/
 # local folders
 input_files/
 logs/
-output_files/df_*
+output_files/
 make_file_deployment.sh
 
 # local files

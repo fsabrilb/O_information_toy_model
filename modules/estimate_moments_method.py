@@ -21,12 +21,224 @@ pd.options.mode.chained_assignment = None
 pd.set_option('display.max_columns', None)
 
 
+# Estimate mean and covariance matrix of the binned data at a given time ----
+def compute_moments_at_tau(
+    df: pd.DataFrame,
+    t0: float,
+    mu_params: tuple,
+    sigma_params: tuple,
+    p: float = 2,
+    tau: list = [0]
+) -> pd.DataFrame:
+    r"""
+    Compute means and second moments (covariance matrix) of the simulated data
+    of the noisy triplet interaction with (or without) drift vector.
+
+    Parameters:
+    -----------
+    df : pd.DataFrame
+        DataFrame with the simulated data with columns:
+            - simulation: ID of the simulation.
+            - time: Time of the simulated data (equally distributed).
+            - z_0: First component of the noisy triplet interaction.
+            - z_1: Second component of the noisy triplet interaction.
+            - z_2: Third component of the noisy triplet interaction.
+    t0 : float
+        The lower limit of integration (starting time).
+    mu_params : tuple
+        Additional parameters required for the constant drift over Brownian
+        motions. The values are described by:
+            - $\mu_{j}$: Drift of the Brownian motion.
+    sigma_params : tuple
+        Additional parameters required for the diffusion matrix function. The
+        values are described by:
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
+            - $k_{i}$: Amplitude of the temporal strength.
+    p : float
+        Exponent in the estimation of p-norm.
+    tau : list or float
+        Filtered time over simulated data.
+
+    Returns:
+    --------
+    df_ : pd.DataFrame
+        DataFrame with the computed means and second moments:
+            - time: Time of the simulated data filtered at tau.
+            - parameter: Name given to the parameters. For instance,
+            ['mean_1', ..., 'mean_3', 'cov_11', 'cov_12', ..., 'cov_33'].
+            - value: Expectation value for the respective parameter for psi
+            (simulated data).
+            - value_t: Expectation value for the respective parameter for psi_t
+            (theoretical approach).
+    """
+
+    # Set up tau as list
+    if isinstance(tau, float) or isinstance(tau, int):
+        tau = [tau]
+    tau = tau[0]
+
+    # Definition of drift parameters (Brownian motion)
+    mu1 = mu_params[0]
+    mu2 = mu_params[1]
+    mu3 = mu_params[2]
+    mut = np.array([mu1, mu2, mu3]) * (tau - t0)
+
+    # Definition of parameters (diffusion integrals)
+    d1 = gtm.estimate_dn(t=tau, t0=t0, n=1, params=sigma_params)
+    d2 = gtm.estimate_dn(t=tau, t0=t0, n=2, params=sigma_params)
+    d3 = gtm.estimate_dn(t=tau, t0=t0, n=3, params=sigma_params)
+    d4 = gtm.estimate_dn(t=tau, t0=t0, n=4, params=sigma_params)
+    d5 = gtm.estimate_dn(t=tau, t0=t0, n=5, params=sigma_params)
+    d6 = gtm.estimate_dn(t=tau, t0=t0, n=6, params=sigma_params)
+    dn = [d1, d2, d3, d4, d5, d6]
+
+    # Define configurations
+    df_filtered = df[df["time"] == tau]
+    data = np.array([
+        df_filtered["z_0"].values,
+        df_filtered["z_1"].values,
+        df_filtered["z_2"].values
+    ])
+    # Moments selection - Labels
+    param_cov = ["cov_11", "cov_22", "cov_33", "cov_12", "cov_13", "cov_23"]
+    param_labels = ["mean_1", "mean_2", "mean_3"] + param_cov
+
+    # Estimation of moments around the origin (simulated data)
+    mu = np.mean(data, axis=1)
+    cov_ = np.cov(data)
+    psi_moments = [
+        mu[0], mu[1], mu[2],
+        cov_[0][0],
+        cov_[1][1],
+        cov_[2][2],
+        cov_[0][1],
+        cov_[0][2],
+        cov_[1][2]
+    ]
+
+    # Estimation of moments around the origin (theoretical approach)
+    psi_t_moments = [
+        mut[0], mut[1], mut[2],
+        dn[0],
+        dn[1],
+        dn[2],
+        dn[3],
+        dn[4],
+        dn[5]
+    ]
+
+    # Get whole error (euclidean approach and independent moments)
+    norm_value = np.power(np.sum(np.power(psi_moments, p)), 1 / p)
+    norm_value_t = np.power(np.sum(np.power(psi_t_moments, p)), 1 / p)
+
+    # Generate final data
+    df_ = pd.DataFrame({
+        "time": tau,
+        "parameter": param_labels,
+        "value": psi_moments,
+        "value_t": psi_t_moments,
+        "norm_value": norm_value,
+        "norm_value_t": norm_value_t
+    })
+
+    # Percentage errors (value and norm)
+    df_["value_mae"] = np.abs(df_["value_t"] - df_["value"])
+    df_["value_error"] = 100 * df_["value_mae"] / df_["value_t"]
+
+    df_["norm_mae"] = np.abs(df_["norm_value_t"] - df_["norm_value"])
+    df_["norm_error"] = 100 * df_["norm_mae"] / df_["norm_value_t"]
+
+    return df_
+
+
+# Estimate mean and covariance matrix of the binned data for all times ----
+def compute_moments(
+    df: pd.DataFrame,
+    times: list,
+    t0: float,
+    mu_params: tuple,
+    sigma_params: tuple,
+    p: float = 2,
+    tqdm_bar: bool = True
+) -> pd.DataFrame:
+    r"""
+    Compute means and second moments (around the origin) of the simulated data
+    of the noisy triplet interaction with (or without) drift vector.
+
+    Parameters:
+    -----------
+    df : pd.DataFrame
+        DataFrame with the simulated data with columns:
+            - simulation: ID of the simulation.
+            - time: Time of the simulated data (equally distributed).
+            - z_0: First component of the noisy triplet interaction.
+            - z_1: Second component of the noisy triplet interaction.
+            - z_2: Third component of the noisy triplet interaction.
+    times : list
+        Times for the estimation of the binned data at a given time.
+    t0 : float
+        The lower limit of integration (starting time).
+    mu_params : tuple
+        Additional parameters required for the constant drift over Brownian
+        motions. The values are described by:
+            - $\mu_{j}$: Drift of the Brownian motion.
+    sigma_params : tuple
+        Additional parameters required for the diffusion matrix function. The
+        values are described by:
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
+            - $k_{i}$: Amplitude of the temporal strength.
+    p : float
+        Exponent in the estimation of p-norm.
+    tqdm_bar : bool
+        Progress bar in parallel run (default value is True).
+
+    Returns:
+    --------
+    df_final : pd.DataFrame
+        DataFrame with the computed means and second moments:
+            - time: Time of the simulated data filtered at tau.
+            - parameter: Name given to the parameters. For instance,
+            ['mean_1', ..., 'mean_3', 'cov_11', 'cov_12', ..., 'cov_33'].
+            - value: Expectation value for the respective parameter for psi
+            (simulated data).
+            - value_t: Expectation value for the respective parameter for psi_t
+            (theoretical approach).
+    """
+
+    # Auxiliary function for estimate moments method at a given time
+    fun_local = partial(
+        compute_moments_at_tau,
+        df,
+        t0,
+        mu_params,
+        sigma_params,
+        p
+    )
+
+    # Parallel loop for estimating moments around origin at different times
+    df_final = mf.parallel_run(
+        fun=fun_local,
+        arg_list=times,
+        tqdm_bar=tqdm_bar
+    )
+    df_final = pd.concat(df_final)
+
+    return df_final
+
+
 # Binning of the simulated data at a given time tau ----
 def bin_data_at_tau(
     df: pd.DataFrame,
     t0: float,
     z0: np.ndarray,
-    params: tuple,
+    mu_params: tuple,
+    sigma_params: tuple,
     bins_dict: dict = None,
     tau: list = [0]
 ) -> pd.DataFrame:
@@ -49,13 +261,18 @@ def bin_data_at_tau(
         The lower limit of integration (starting time).
     z0 : np.ndarray
         Initial condition of the toy model (noisy triplet interaction) path.
-    params : tuple
+    mu_params : tuple
+        Additional parameters required for the constant drift over Brownian
+        motions. The values are described by:
+            - $\mu_{j}$: Drift of the Brownian motion.
+    sigma_params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
-            - $k_{i}$: Amplitude of the temporal strength.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
+            - $\varphi_{i}$: Amplitude of the temporal strength.
     bins_dict : dict
         Dictionary for the number of the bins per variable. For instance,
         {'z0': 20, 'z1': 30, 'z2': 25}.
@@ -160,34 +377,27 @@ def bin_data_at_tau(
     for seq in df_bin["seq"].unique():
         df_seq = df_bin[df_bin["seq"] == seq]
 
-        # Filling z values vector (swapping sequences 0 <-> 1)
+        # Filling z values vector
         z = np.zeros((len(df_seq), 3))
         if seq == "1":
-            z[:, 2] = df_seq["midpoint_0"].values
-            seq_ = "3"
+            z[:, 0] = df_seq["midpoint_0"].values
         elif seq == "2":
             z[:, 1] = df_seq["midpoint_1"].values
-            seq_ = "2"
         elif seq == "3":
-            z[:, 0] = df_seq["midpoint_2"].values
-            seq_ = "1"
+            z[:, 2] = df_seq["midpoint_2"].values
         elif seq == "12":
-            z[:, 2] = df_seq["midpoint_0"].values
+            z[:, 0] = df_seq["midpoint_0"].values
             z[:, 1] = df_seq["midpoint_1"].values
-            seq_ = "23"
         elif seq == "13":
-            z[:, 2] = df_seq["midpoint_0"].values
-            z[:, 0] = df_seq["midpoint_2"].values
-            seq_ = "13"
+            z[:, 0] = df_seq["midpoint_0"].values
+            z[:, 2] = df_seq["midpoint_2"].values
         elif seq == "23":
             z[:, 1] = df_seq["midpoint_1"].values
-            z[:, 0] = df_seq["midpoint_2"].values
-            seq_ = "12"
+            z[:, 2] = df_seq["midpoint_2"].values
         elif seq == "123":
-            z[:, 2] = df_seq["midpoint_0"].values
+            z[:, 0] = df_seq["midpoint_0"].values
             z[:, 1] = df_seq["midpoint_1"].values
-            z[:, 0] = df_seq["midpoint_2"].values
-            seq_ = seq
+            z[:, 2] = df_seq["midpoint_2"].values
         else:
             raise ValueError("Unknown sequence: {}".format(seq))
 
@@ -197,8 +407,9 @@ def bin_data_at_tau(
             t0=t0,
             z=z,
             z0=z0,
-            params=params,
-            sequence=seq_
+            mu_params=mu_params,
+            sigma_params=sigma_params,
+            sequence=seq
         )
         df_final.append(df_seq)
 
@@ -213,7 +424,8 @@ def bin_simulated_data(
     times: list,
     t0: float,
     z0: np.ndarray,
-    params: tuple,
+    mu_params: tuple,
+    sigma_params: tuple,
     bins_dict: dict = None,
     tqdm_bar: bool = True
 ) -> pd.DataFrame:
@@ -238,13 +450,18 @@ def bin_simulated_data(
         The lower limit of integration (starting time).
     z0 : np.ndarray
         Initial condition of the toy model (noisy triplet interaction) path.
-    params : tuple
+    mu_params : tuple
+        Additional parameters required for the constant drift over Brownian
+        motions. The values are described by:
+            - $\mu_{j}$: Drift of the Brownian motion.
+    sigma_params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
-            - $k_{i}$: Amplitude of the temporal strength.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
+            - $\varphi_{i}$: Amplitude of the temporal strength.
     bins_dict : dict
         Dictionary for the number of the bins per variable (equal for all given
         times). For instance, {'z0': 20, 'z1': 30, 'z2': 25}.
@@ -274,7 +491,8 @@ def bin_simulated_data(
         df,
         t0,
         z0,
-        params,
+        mu_params,
+        sigma_params,
         bins_dict
     )
 
@@ -287,250 +505,3 @@ def bin_simulated_data(
     df_bin = pd.concat(df_bin)
 
     return df_bin
-
-
-# Estimate mean and covariance matrix of the binned data at a given time ----
-def compute_moments_at_tau(
-    df_binned: pd.DataFrame,
-    t0: float,
-    params: tuple,
-    p: float = 2,
-    tau: list = [0]
-) -> pd.DataFrame:
-    r"""
-    Compute means and second moments (around the origin) of the simulated data
-    of the noisy triplet interaction with (or without) drift vector.
-
-    Parameters:
-    -----------
-    df_binned : pd.DataFrame
-        DataFrame with the binned data with columns:
-            - time: Time of the simulated data.
-            - seq: Determines the combination of marginal distribution to be
-            estimated. The following possibilities are available:
-                - '1': Marginal of $z_{1}$.
-                - '2': Marginal of $z_{2}$.
-                - '3': Marginal of $z_{3}$.
-                - '12': Marginal of $z_{1}$ and $z_{2}$.
-                - '13': Marginal of $z_{1}$ and $z_{3}$.
-                - '23': Marginal of $z_{2}$ and $z_{3}$.
-                - In other case, computes the joint PDF.
-            - midpoint_0: First component of the noisy triplet interaction.
-            - midpoint_1: Second component of the noisy triplet interaction.
-            - midpoint_2: Third component of the noisy triplet interaction.
-            - psi: Normalized frequency (density) of the given combination of
-            z_0, z_1, z_2 in an interval $(z_{j} - dz_{j}, z_{j} + dz_{j})$
-            with $dz_{j}=\frac{range(z_{j})}{2 bins(z_{j})}$, for all
-            $j\in\{0, 1, 2\}$.
-            - psi_t: Theoretical probability density function of the noisy
-            triplet interaction without drift for the given sequence (marginal
-            or joint distribution).
-    t0 : float
-        The lower limit of integration (starting time).
-    params : tuple
-        Additional parameters required for the diffusion matrix function. The
-        values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
-            - $k_{i}$: Amplitude of the temporal strength.
-    p : float
-        Exponent in the estimation of p-norm.
-    tau : list or float
-        Filtered time over simulated data.
-
-    Returns:
-    --------
-    df_ : pd.DataFrame
-        DataFrame with the computed means and second moments:
-            - time: Time of the simulated data filtered at tau.
-            - seq: Determines the combination of marginal distribution to be
-            estimated.
-            - parameter: Name given to the parameters. For instance,
-            ['mean_1', ..., 'mean_i', ..., 'cov_11', ..., 'cov_ij'].
-            - value: Expectation value for the respective parameter for psi
-            (simulated data).
-            - value_t: Expectation value for the respective parameter for psi_t
-            (theoretical approach).
-    """
-
-    # Set up tau as list
-    if isinstance(tau, float) or isinstance(tau, int):
-        tau = [tau]
-    tau = tau[0]
-
-    # Definition of parameters (diffusion integrals)
-    d1 = gtm.estimate_dn(t=tau, t0=t0, n=1, params=params)
-    d2 = gtm.estimate_dn(t=tau, t0=t0, n=2, params=params)
-    d3 = gtm.estimate_dn(t=tau, t0=t0, n=3, params=params)
-    d4 = gtm.estimate_dn(t=tau, t0=t0, n=4, params=params)
-    d5 = gtm.estimate_dn(t=tau, t0=t0, n=5, params=params)
-    d6 = gtm.estimate_dn(t=tau, t0=t0, n=6, params=params)
-
-    # Define configurations
-    configs = {
-        "1": ["midpoint_0"],
-        "2": ["midpoint_1"],
-        "3": ["midpoint_2"],
-        "12": ["midpoint_0", "midpoint_1"],
-        "13": ["midpoint_0", "midpoint_2"],
-        "23": ["midpoint_1", "midpoint_2"],
-        "123": ["midpoint_0", "midpoint_1", "midpoint_2"]
-    }
-
-    df_filtered = df_binned[df_binned["time"] == tau]
-    df_ = []
-    for seq, midpoints in configs.items():
-        # Moments selection - Coordinates
-        d = len(midpoints)
-        means_coords = [(m,) for m in midpoints]
-        cov_coords = [
-            (midpoints[i], midpoints[j]) for i in range(d) for j in range(i, d)
-        ]
-        coords = means_coords + cov_coords
-
-        # Moments selection - Labels
-        param_labels = [f"mean_{i+1}" for i in range(d)] + [
-            f"cov_{i+1}{j+1}" for i in range(d) for j in range(i, d)
-        ]
-
-        # z values selection (midpoints)
-        df_seq = df_filtered[df_filtered["seq"] == seq]
-        psi = df_seq["psi"].values
-        psi = psi / np.sum(psi)
-
-        # Estimation of moments around the origin (simulated data)
-        psi_moments = [np.sum(
-            np.prod([df_seq[c] for c in comb], axis=0) * psi
-        ) for comb in coords]
-
-        # Estimation of moments around the origin (theoretical approach)
-        if seq == "1":
-            psi_t_moments = [0, d3]
-        elif seq == "2":
-            psi_t_moments = [0, d2]
-        elif seq == "3":
-            psi_t_moments = [0, d1]
-        elif seq == "12":
-            psi_t_moments = [0, 0, d3, d4, d2]
-        elif seq == "13":
-            psi_t_moments = [0, 0, d3, d5, d1]
-        elif seq == "23":
-            psi_t_moments = [0, 0, d2, d6, d1]
-        else:
-            psi_t_moments = [0, 0, 0, d3, d4, d5, d2, d6, d1]
-
-        # Get whole error (euclidean approach and independent moments)
-        norm_value = np.power(np.sum(np.power(psi_moments, p)), 1 / p)
-        norm_value_t = np.power(np.sum(np.power(psi_t_moments, p)), 1 / p)
-
-        # Generate final data
-        df_out = pd.DataFrame({
-            "time": tau,
-            "seq": seq,
-            "parameter": param_labels,
-            "value": psi_moments,
-            "value_t": psi_t_moments,
-            "norm_value": norm_value,
-            "norm_value_t": norm_value_t
-        })
-        df_.append(df_out)
-
-    df_ = pd.concat(df_, ignore_index=True)
-
-    # Percentage errors (value and norm)
-    df_["value_mae"] = np.abs(df_["value_t"] - df_["value"])
-    # df_["value_error"] = 100 * df_["value_error"] / df_["value_t"]
-
-    df_["norm_error"] = np.abs(df_["norm_value_t"] - df_["norm_value"])
-    df_["norm_error"] = 100 * df_["norm_error"] / df_["norm_value_t"]
-
-    return df_
-
-
-# Estimate mean and covariance matrix of the binned data for all times ----
-def compute_moments(
-    df_binned: pd.DataFrame,
-    times: list,
-    t0: float,
-    params: tuple,
-    p: float = 2,
-    tqdm_bar: bool = True
-) -> pd.DataFrame:
-    r"""
-    Compute means and second moments (around the origin) of the simulated data
-    of the noisy triplet interaction with (or without) drift vector.
-
-    Parameters:
-    -----------
-    df_binned : pd.DataFrame
-        DataFrame with the binned data with columns:
-            - time: Time of the simulated data.
-            - seq: Determines the combination of marginal distribution to be
-            estimated. The following possibilities are available:
-                - '1': Marginal of $z_{1}$.
-                - '2': Marginal of $z_{2}$.
-                - '3': Marginal of $z_{3}$.
-                - '12': Marginal of $z_{1}$ and $z_{2}$.
-                - '13': Marginal of $z_{1}$ and $z_{3}$.
-                - '23': Marginal of $z_{2}$ and $z_{3}$.
-                - In other case, computes the joint PDF.
-            - midpoint_0: First component of the noisy triplet interaction.
-            - midpoint_1: Second component of the noisy triplet interaction.
-            - midpoint_2: Third component of the noisy triplet interaction.
-            - psi: Normalized frequency (density) of the given combination of
-            z_0, z_1, z_2 in an interval $(z_{j} - dz_{j}, z_{j} + dz_{j})$
-            with $dz_{j}=\frac{range(z_{j})}{2 bins(z_{j})}$, for all
-            $j\in\{0, 1, 2\}$.
-            - psi_t: Theoretical probability density function of the noisy
-            triplet interaction without drift for the given sequence (marginal
-            or joint distribution).
-    times : list
-        Times for the estimation of the binned data at a given time.
-    t0 : float
-        The lower limit of integration (starting time).
-    params : tuple
-        Additional parameters required for the diffusion matrix function. The
-        values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
-            - $k_{i}$: Amplitude of the temporal strength.
-    p : float
-        Exponent in the estimation of p-norm.
-    tqdm_bar : bool
-        Progress bar in parallel run (default value is True).
-
-    Returns:
-    --------
-    df_final : pd.DataFrame
-        DataFrame with the computed means and second moments:
-            - time: Time of the simulated data filtered at tau.
-            - seq: Determines the combination of marginal distribution to be
-            estimated.
-            - parameter: Name given to the parameters. For instance,
-            ['mean_1', ..., 'mean_i', ..., 'cov_11', ..., 'cov_ij'].
-            - value: Expectation value for the respective parameter for psi
-            (simulated data).
-            - value_t: Expectation value for the respective parameter for psi_t
-            (theoretical approach).
-    """
-
-    # Auxiliary function for estimate moments method at a given time
-    fun_local = partial(
-        compute_moments_at_tau,
-        df_binned,
-        t0,
-        params,
-        p
-    )
-
-    # Parallel loop for estimating moments around origin at different times
-    df_final = mf.parallel_run(
-        fun=fun_local,
-        arg_list=times,
-        tqdm_bar=tqdm_bar
-    )
-    df_final = pd.concat(df_final)
-
-    return df_final

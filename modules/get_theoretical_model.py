@@ -11,6 +11,7 @@ import numpy as np  # type: ignore
 import pandas as pd  # type: ignore
 
 from scipy.integrate import quad  # type: ignore
+from scipy.stats import multivariate_normal  # type: ignore
 
 # Global options ----
 warnings.filterwarnings("ignore")
@@ -21,10 +22,10 @@ pd.set_option("display.max_columns", None)
 # Define temporal strength ----
 def estimate_temporal_strength(
     t: np.ndarray,
-    a: float,
-    b: float,
-    c: float,
-    k: float
+    alpha: float,
+    beta: float,
+    gamma: float,
+    phi: float
 ) -> np.ndarray:
     r"""
     Compute the temporal strength of the correlated noises in the O-information
@@ -32,10 +33,10 @@ def estimate_temporal_strength(
 
     .. math::
 
-        f(t) &= k t^{a}e^{-bt}\ln^{c}{(t + 1)}
+        \Phi(t) &= \varphi t^{\alpha}e^{-\beta t}\ln^{\gamma}{(t+1)}
 
-    with $a\geq0$, $b\geq0$, and $c\geq0$. Also, $k\in[0,1]$ represents the
-    amplitude of the temporal strength.
+    with $\alpha\geq0$, $\beta\geq0$, and $\gamma\geq0$. Also, $\varphi\geq0$
+    represents the amplitude of the temporal strength.
 
     Parameters:
     -----------
@@ -44,10 +45,10 @@ def estimate_temporal_strength(
     params : tuple
         Additional parameters required for the temporal strength function. The
         values are described by:
-            - $a$: Strength of the polynomial interaction.
-            - $b$: Strength of the exponential interaction.
-            - $c$: Strength of the logarithmic interaction.
-            - $k$: Amplitude of the temporal strength.
+            - $\alpha$: Strength of the polynomial interaction.
+            - $\beta$: Strength of the exponential interaction.
+            - $\gamma$: Strength of the logarithmic interaction.
+            - $\varphi$: Amplitude of the temporal strength.
 
     Returns:
     --------
@@ -55,7 +56,9 @@ def estimate_temporal_strength(
         The computed temporal strength.
     """
 
-    z = k * np.power(t, a) * np.exp(-b * t) * np.power(np.log(t + 1), c)
+    z = np.power(t, alpha)
+    z = z * np.exp(-beta * t)
+    z = z * np.power(np.log(t + 1), gamma) * phi
     return z
 
 
@@ -67,21 +70,22 @@ def estimate_diffusion_matrix(t: float, params: tuple) -> np.ndarray:
 
     .. math::
 
-        \sigma(t)   &=  \begin{bmatrix}
-                        1 & f(t) & g(t)\\
-                        0 & 1 & 0\\
-                        0 & 0 & 1
+        \varrho(t)  &=  \begin{bmatrix}
+                        \sigma_{1} & 0 & 0\\
+                        f_{2}(t) & \sigma_{2} & 0\\
+                        f_{3}(t) & 0 & \sigma_{3}
                         \end{bmatrix}
 
     where
 
     .. math::
 
-        f(t) &= k_{1} t^{a_{1}}e^{-b_{1}t}\ln^{c_{1}}{(t + 1)}\\
-        g(t) &= k_{2} t^{a_{2}}e^{-b_{2}t}\ln^{c_{2}}{(t + 1)}
+        f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, \varphi_{1})\\
+        f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, \varphi_{2})
 
-    with $a_{i}\geq0$, $b_{i}\geq0$, $c_{i}\geq0$, and $k_{i}\in[0,1]$ for all
-    $i\in\{1, 2\}$.
+    with $\alpha_{i}\geq0$, $\beta_{i}\geq0$, $\gamma_{i}\geq0$, and
+    $\varphi_{i}=k_{i}\sigma_{1}$, with $k_{i}\in[0,1]$ for all $i\in\{1, 2\}$.
+    Also, $\sigma_{j}\geq0$, for all $j\in\{1, 2, 3\}$.
 
     Parameters:
     -----------
@@ -90,32 +94,51 @@ def estimate_diffusion_matrix(t: float, params: tuple) -> np.ndarray:
     params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
-            - $k_{i}$: Amplitude of the temporal strength.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
+            - $\varphi_{i}$: Amplitude of the temporal strength.
 
     Returns:
     --------
-    sigma : np.ndarray
-        The computed diffusion matrix.
+    rho : np.ndarray
+        The computed 'diffusion' matrix.
     """
 
     # Definition of parameters
-    a1 = params[0]
-    b1 = params[1]
-    c1 = params[2]
-    k1 = params[3]
-    a2 = params[4]
-    b2 = params[5]
-    c2 = params[6]
-    k2 = params[7]
+    sigma_1 = params[0]
+    sigma_2 = params[1]
+    sigma_3 = params[2]
+    alpha_1 = params[3]
+    beta_1 = params[4]
+    gamma_1 = params[5]
+    k1 = params[6]
+    alpha_2 = params[7]
+    beta_2 = params[8]
+    gamma_2 = params[9]
+    k2 = params[10]
 
     # Definition of diffusion matrix
-    sigma = np.identity(3)
-    sigma[0][1] = estimate_temporal_strength(t=t, a=a1, b=b1, c=c1, k=k1)
-    sigma[0][2] = estimate_temporal_strength(t=t, a=a2, b=b2, c=c2, k=k2)
-    return sigma
+    rho = np.identity(3)
+    rho[0][0] = sigma_1
+    rho[1][1] = sigma_2
+    rho[2][2] = sigma_3
+    rho[1][0] = estimate_temporal_strength(
+        t=t,
+        alpha=alpha_1,
+        beta=beta_1,
+        gamma=gamma_1,
+        phi=k1*sigma_1
+    )
+    rho[2][0] = estimate_temporal_strength(
+        t=t,
+        alpha=alpha_2,
+        beta=beta_2,
+        gamma=gamma_2,
+        phi=k2*sigma_1
+    )
+    return rho
 
 
 # Estimate components of the temporal integrated diffusion matrix ----
@@ -131,7 +154,7 @@ def estimate_dn(
 
     .. math::
 
-        C   &= \int_{t_{0}}^{t}(\sigma(\tau))^{T}\sigma(\tau)d\tau \\
+        D(t)&= \int_{t_{0}}^{t}(\sigma(\tau))^{T}\sigma(\tau)d\tau \\
             &= \begin{bmatrix}
             d_{1}(t) & d_{4}(t) & d_{5}(t) \\
             d_{4}(t) & d_{2}(t) & d_{6}(t) \\
@@ -142,17 +165,18 @@ def estimate_dn(
 
     .. math::
 
-        f(t) &= k_{1} t^{a_{1}}e^{-b_{1}t}\ln^{c_{1}}{(t + 1)} \\
-        g(t) &= k_{2} t^{a_{2}}e^{-b_{2}t}\ln^{c_{2}}{(t + 1)} \\
-        d_{1}(t) &= \int_{t_{0}}^{t}d\tau=t-t_{0} \\
-        d_{2}(t) &= \int_{t_{0}}^{t}\left[1+f^{2}(\tau)\right]d\tau \\
-        d_{3}(t) &= \int_{t_{0}}^{t}\left[1+g^{2}(\tau)\right]d\tau \\
-        d_{4}(t) &= \int_{t_{0}}^{t}f(\tau)d\tau \\
-        d_{5}(t) &= \int_{t_{0}}^{t}g(\tau)d\tau \\
-        d_{6}(t) &= \int_{t_{0}}^{t}f(\tau)g(\tau)d\tau
+        f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, \varphi_{1}) \\
+        f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, \varphi_{2}) \\
+        d_{1}(t) &= \sigma_{1}^{2}(t-t_{0}) \\
+        d_{2}(t) &= \int_{t_{0}}^{t}[\sigma_{2}^{2}+f_{2}^{2}(\tau)]d\tau \\
+        d_{3}(t) &= \int_{t_{0}}^{t}[\sigma_{3}^{2}+f_{3}^{2}(\tau)]d\tau \\
+        d_{4}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau \\
+        d_{5}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau \\
+        d_{6}(t) &= \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau
 
-    with $a_{i}\geq0$, $b_{i}\geq0$, $c_{i}\geq0$, and $k_{i}\in[0,1]$ for all
-    $i\in\{1, 2\}$.
+    with $\alpha_{i}\geq0$, $\beta_{i}\geq0$, $\gamma_{i}\geq0$, and
+    $\varphi_{i}=k_{i}\sigma_{1}$, with $k_{i}\in[0,1]$ for all $i\in\{1, 2\}$.
+    Also, $\sigma_{j}\geq0$, for all $j\in\{1, 2, 3\}$.
 
     Parameters:
     -----------
@@ -165,9 +189,10 @@ def estimate_dn(
     params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
             - $k_{i}$: Amplitude of the temporal strength.
 
     Returns:
@@ -177,44 +202,83 @@ def estimate_dn(
     """
 
     # Definition of parameters
-    a1 = params[0]
-    b1 = params[1]
-    c1 = params[2]
-    k1 = params[3]
-    a2 = params[4]
-    b2 = params[5]
-    c2 = params[6]
-    k2 = params[7]
+    sigma_1 = params[0]
+    sigma_2 = params[1]
+    sigma_3 = params[2]
+    alpha_1 = params[3]
+    beta_1 = params[4]
+    gamma_1 = params[5]
+    k1 = params[6]
+    alpha_2 = params[7]
+    beta_2 = params[8]
+    gamma_2 = params[9]
+    k2 = params[10]
 
     # Construction of the integrand
     if n == 2:
         def integrand(s):
-            fn = estimate_temporal_strength(t=s, a=a1, b=b1, c=c1, k=k1)
-            return 1 + np.power(fn, 2)
+            f2n = estimate_temporal_strength(
+                t=s,
+                alpha=alpha_1,
+                beta=beta_1,
+                gamma=gamma_1,
+                phi=k1*sigma_1
+            )
+            return np.power(sigma_2, 2) + np.power(f2n, 2)
     elif n == 3:
         def integrand(s):
-            gn = estimate_temporal_strength(t=s, a=a2, b=b2, c=c2, k=k2)
-            return 1 + np.power(gn, 2)
+            f3n = estimate_temporal_strength(
+                t=s,
+                alpha=alpha_2,
+                beta=beta_2,
+                gamma=gamma_2,
+                phi=k2*sigma_1
+            )
+            return np.power(sigma_3, 2) + np.power(f3n, 2)
     elif n == 4:
         def integrand(s):
-            fn = estimate_temporal_strength(t=s, a=a1, b=b1, c=c1, k=k1)
-            return fn
+            f2n = estimate_temporal_strength(
+                t=s,
+                alpha=alpha_1,
+                beta=beta_1,
+                gamma=gamma_1,
+                phi=k1*sigma_1
+            )
+            return sigma_1 * f2n
     elif n == 5:
         def integrand(s):
-            gn = estimate_temporal_strength(t=s, a=a2, b=b2, c=c2, k=k2)
-            return gn
+            f3n = estimate_temporal_strength(
+                t=s,
+                alpha=alpha_2,
+                beta=beta_2,
+                gamma=gamma_2,
+                phi=k2*sigma_1
+            )
+            return sigma_1 * f3n
     elif n == 6:
         def integrand(s):
-            fn = estimate_temporal_strength(t=s, a=a1, b=b1, c=c1, k=k1)
-            gn = estimate_temporal_strength(t=s, a=a2, b=b2, c=c2, k=k2)
-            return fn * gn
+            f2n = estimate_temporal_strength(
+                t=s,
+                alpha=alpha_1,
+                beta=beta_1,
+                gamma=gamma_1,
+                phi=k1*sigma_1
+            )
+            f3n = estimate_temporal_strength(
+                t=s,
+                alpha=alpha_2,
+                beta=beta_2,
+                gamma=gamma_2,
+                phi=k2*sigma_1
+            )
+            return f2n * f3n
     else:
         def integrand(s):
             return 0
 
     # Temporal integration
     if n == 1:
-        integral = t - t0
+        integral = np.power(sigma_1, 2) * (t - t0)
     else:
         integral, _ = quad(
             integrand,
@@ -233,11 +297,11 @@ def estimate_drift_vector(z: np.ndarray, params: tuple) -> float:
 
     .. math::
 
-        \mu(t)  &=  \mu_{1}(z_{1} + z_{2} + z_{3})\\
-                    + \mu_{2}(z_{1}z_{2} + z_{1}z_{3} + z_{2}z_{3})
-                    + \mu_{3}z_{1}z_{2}z_{3}
+        m(t)    &= m_{1}(z_{1} + z_{2} + z_{3})\\
+                + m_{2}(z_{1}z_{2} + z_{1}z_{3} + z_{2}z_{3})
+                + m_{3}z_{1}z_{2}z_{3}
 
-    where $mu_{i}\geq0$, for all $i\in\{1, 2, 3\}$.
+    where $m_{i}\in\mathbb{R}$, for all $i\in\{1, 2, 3\}$.
 
     Parameters:
     -----------
@@ -248,14 +312,14 @@ def estimate_drift_vector(z: np.ndarray, params: tuple) -> float:
 
     Returns:
     --------
-    mu : float
+    m : float
         The computed drift vector.
     """
 
     # Definition of parameters
-    mu1 = params[0]
-    mu2 = params[1]
-    mu3 = params[2]
+    m1 = params[0]
+    m2 = params[1]
+    m3 = params[2]
 
     # Definition of symmetric polynomials
     e1 = z[0] + z[1] + z[2]  # x1 + x2 + x3
@@ -263,9 +327,9 @@ def estimate_drift_vector(z: np.ndarray, params: tuple) -> float:
     e3 = z[0] * z[1] * z[2]  # x1x2x3
 
     # Definition of drift vector
-    mu = np.zeros(3)
-    mu[0] = mu1 * e1 + mu2 * e2 + mu3 * e3
-    return mu
+    m = np.zeros(3)
+    m[0] = m1 * e1 + m2 * e2 + m3 * e3
+    return m
 
 
 # Estimate O-information of the probability distribution of the toy model ----
@@ -280,29 +344,30 @@ def estimate_oinfo(
 
     .. math::
 
-        \Omega(z_{1}, z_{2}, z_{3}) &= \frac{1}{2\ln{2}}\ln{\left(
-                                    \frac{D(t) d_{1}(t) d_{2}(t) d_{3}(t)}
-                                    {D_{1}(t) D_{2}(t) D_{3}(t)}\right)}
+        \Omega(t)   &= \frac{1}{2\ln{2}}\ln{\left(
+                    \frac{\det{\left(D(t)\right)} d_{1}(t) d_{2}(t) d_{3}(t)}
+                    {D_{1}(t) D_{2}(t) D_{3}(t)}\right)}
 
     where
 
     .. math::
 
-        f(t) &= k_{1} t^{a_{1}}e^{-b_{1}t}\ln^{c_{1}}{(t + 1)} \\
-        g(t) &= k_{2} t^{a_{2}}e^{-b_{2}t}\ln^{c_{2}}{(t + 1)} \\
-        d_{1}(t) &= \int_{t_{0}}^{t}d\tau=t-t_{0} \\
-        d_{2}(t) &= \int_{t_{0}}^{t}\left[1+f^{2}(\tau)\right]d\tau \\
-        d_{3}(t) &= \int_{t_{0}}^{t}\left[1+g^{2}(\tau)\right]d\tau \\
-        d_{4}(t) &= \int_{t_{0}}^{t}f(\tau)d\tau \\
-        d_{5}(t) &= \int_{t_{0}}^{t}g(\tau)d\tau \\
-        d_{6}(t) &= \int_{t_{0}}^{t}f(\tau)g(\tau)d\tau \\
+        f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, \varphi_{1}) \\
+        f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, \varphi_{2}) \\
+        d_{1}(t) &= \sigma_{1}^{2}(t-t_{0}) \\
+        d_{2}(t) &= \int_{t_{0}}^{t}[\sigma_{2}^{2}+f_{2}^{2}(\tau)]d\tau \\
+        d_{3}(t) &= \int_{t_{0}}^{t}[\sigma_{3}^{2}+f_{3}^{2}(\tau)]d\tau \\
+        d_{4}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau \\
+        d_{5}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau \\
+        d_{6}(t) &= \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau \\
         D_{1}(t) &= d_{2}(t) d_{3}(t) - d_{6}^{2}(t) \\
         D_{2}(t) &= d_{1}(t) d_{3}(t) - d_{5}^{2}(t) \\
-        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t) \\
-        D(t) &= \det{\left(C\right)}
+        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t)
 
-    with $a_{i}\geq0$, $b_{i}\geq0$, $c_{i}\geq0$, and $k_{i}\in[0,1]$ for all
-    $i\in\{1, 2\}$.
+    with $\alpha_{i}\geq0$, $\beta_{i}\geq0$, $\gamma_{i}\geq0$, and
+    $\varphi_{i}=k_{i}\sigma_{1}$, with $k_{i}\in[0,1]$ for all $i\in\{1, 2\}$.
+    Also, $\sigma_{j}\geq0$, for all $j\in\{1, 2, 3\}$, and $D(t)$ is the
+    covariance matrix.
 
     Parameters:
     -----------
@@ -313,9 +378,10 @@ def estimate_oinfo(
     params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
             - $k_{i}$: Amplitude of the temporal strength.
 
     Returns:
@@ -352,7 +418,8 @@ def estimate_marginal_pdf_toy_model(
     t0: float,
     z: np.ndarray,
     z0: np.ndarray,
-    params: tuple,
+    mu_params: tuple,
+    sigma_params: tuple,
     sequence: str
 ) -> np.ndarray:
     r"""
@@ -369,22 +436,23 @@ def estimate_marginal_pdf_toy_model(
 
     .. math::
 
-        w(z)=z-z_{0} \\
-        f(t) &= k_{1} t^{a_{1}}e^{-b_{1}t}\ln^{c_{1}}{(t)} \\
-        g(t) &= k_{2} t^{a_{2}}e^{-b_{2}t}\ln^{c_{2}}{(t)} \\
-        d_{1}(t) &= \int_{t_{0}}^{t}d\tau=t-t_{0} \\
-        d_{2}(t) &= \int_{t_{0}}^{t}\left[1+f^{2}(\tau)\right]d\tau \\
-        d_{3}(t) &= \int_{t_{0}}^{t}\left[1+g^{2}(\tau)\right]d\tau \\
-        d_{4}(t) &= \int_{t_{0}}^{t}f(\tau)d\tau \\
-        d_{5}(t) &= \int_{t_{0}}^{t}g(\tau)d\tau \\
-        d_{6}(t) &= \int_{t_{0}}^{t}f(\tau)g(\tau)d\tau \\
+        w(z)=z-z_{0}-\mu(t-t_{0}) \\
+        f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, \varphi_{1}) \\
+        f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, \varphi_{2}) \\
+        d_{1}(t) &= \sigma_{1}^{2}(t-t_{0}) \\
+        d_{2}(t) &= \int_{t_{0}}^{t}[\sigma_{2}^{2}+f_{2}^{2}(\tau)]d\tau \\
+        d_{3}(t) &= \int_{t_{0}}^{t}[\sigma_{3}^{2}+f_{3}^{2}(\tau)]d\tau \\
+        d_{4}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau \\
+        d_{5}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau \\
+        d_{6}(t) &= \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau \\
         D_{1}(t) &= d_{2}(t) d_{3}(t) - d_{6}^{2}(t) \\
         D_{2}(t) &= d_{1}(t) d_{3}(t) - d_{5}^{2}(t) \\
-        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t) \\
-        D(t) &= \det{\left(C\right)}
+        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t)
 
-    with $a_{i}\geq0$, $b_{i}\geq0$, $c_{i}\geq0$, and $k_{i}\in[0,1]$ for all
-    $i\in\{1, 2\}$.
+    with $\alpha_{i}\geq0$, $\beta_{i}\geq0$, $\gamma_{i}\geq0$, and
+    $\varphi_{i}=k_{i}\sigma_{1}$, with $k_{i}\in[0,1]$ for all $i\in\{1, 2\}$.
+    Also, $\sigma_{j}\geq0$, for all $j\in\{1, 2, 3\}$, and $D(t)$ is the
+    covariance matrix.
 
     Parameters:
     -----------
@@ -396,12 +464,17 @@ def estimate_marginal_pdf_toy_model(
         Value of the TM variable (stochastic variable).
     z0 : np.ndarray
         Initial condition of the TM path.
-    params : tuple
+    mu_params : tuple
+        Additional parameters required for the constant drift over Brownian
+        motions. The values are described by:
+            - $\mu_{j}$: Drift of the Brownian motion.
+    sigma_params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
             - $k_{i}$: Amplitude of the temporal strength.
     sequence : str
         Determines the combination of marginal distribution to be estimated.
@@ -420,71 +493,56 @@ def estimate_marginal_pdf_toy_model(
         The computed marginal PDF at point z and time t.
     """
 
+    # Definition of drift parameters (Brownian motion)
+    mu1 = mu_params[0]
+    mu2 = mu_params[1]
+    mu3 = mu_params[2]
+    mut = np.array([mu1, mu2, mu3]) * (t - t0)
+
     # Definition of parameters (diffusion integrals)
-    d1 = estimate_dn(t=t, t0=t0, n=1, params=params)
-    d2 = estimate_dn(t=t, t0=t0, n=2, params=params)
-    d3 = estimate_dn(t=t, t0=t0, n=3, params=params)
-    d4 = estimate_dn(t=t, t0=t0, n=4, params=params)
-    d5 = estimate_dn(t=t, t0=t0, n=5, params=params)
-    d6 = estimate_dn(t=t, t0=t0, n=6, params=params)
+    d1 = estimate_dn(t=t, t0=t0, n=1, params=sigma_params)
+    d2 = estimate_dn(t=t, t0=t0, n=2, params=sigma_params)
+    d3 = estimate_dn(t=t, t0=t0, n=3, params=sigma_params)
+    d4 = estimate_dn(t=t, t0=t0, n=4, params=sigma_params)
+    d5 = estimate_dn(t=t, t0=t0, n=5, params=sigma_params)
+    d6 = estimate_dn(t=t, t0=t0, n=6, params=sigma_params)
 
-    # Definition of matrix minors
-    D1 = d2 * d3 - np.power(d6, 2)
-    D2 = d1 * d3 - np.power(d5, 2)
-    D3 = d1 * d2 - np.power(d4, 2)
-    D4 = d5 * d6 - d3 * d4
-    D5 = d4 * d6 - d2 * d5
-    D6 = d4 * d5 - d1 * d6
-
-    # Determinant of the whole matrix
-    D = d1 * d2 * d3 + 2 * d4 * d5 * d6
-    D = D - d1 * np.power(d6, 2) - d2 * np.power(d5, 2) - d3 * np.power(d4, 2)
-
-    # Build inverse covariance matrix C
-    C = np.array([
-        [D1 / D, D4 / D, D5 / D],
-        [D4 / D, D2 / D, D6 / D],
-        [D5 / D, D6 / D, D3 / D]
+    # Build covariance matrix D
+    D = np.array([
+        [d1, d4, d5],
+        [d4, d2, d6],
+        [d5, d6, d3]
     ])
 
     # Ensure the correct shape of z: (N, 3)
     if z.shape == (3,):
         z = z.reshape(1, 3)
-    w = z - z0  # z0: shape (3,), w: shape (N, 3)
+    w = z - z0 - mut  # z0: shape (3,), w: shape (N, 3)
 
     # Estimate of marginal Probability Density Functions (PDF)
     p = np.zeros(w.shape[0])
     for k in range(p.shape[0]):
-        if sequence == "1":  # Marginalizing z2 and z3
-            exponent = np.power(w[k, 0], 2) / d1
-            normalization = np.sqrt(2 * np.pi * d1)
+        if sequence == "1":  # Marginalizing z2 and z3}
+            x = w[k, 0]
+            cov = D[0][0]
         elif sequence == "2":  # Marginalizing z1 and z3
-            exponent = np.power(w[k, 1], 2) / d2
-            normalization = np.sqrt(2 * np.pi * d2)
+            x = w[k, 1]
+            cov = D[1][1]
         elif sequence == "3":  # Marginalizing z1 and z2
-            exponent = np.power(w[k, 2], 2) / d3
-            normalization = np.sqrt(2 * np.pi * d3)
+            x = w[k, 2]
+            cov = D[2][2]
         elif sequence == "12":  # Marginalizing z3
-            sub_w = w[k, [0, 1]]
-            sub_C = np.array([[d2 / D3, -d4 / D3], [-d4 / D3, d1 / D3]])
-            normalization = np.sqrt(np.power(2 * np.pi, 2) * D3)
-            exponent = np.einsum("i,ij,j->", sub_w, sub_C, sub_w)
+            x = w[k, [0, 1]]
+            cov = np.array([[d1, d4], [d4, d2]])
         elif sequence == "13":  # Marginalizing z2
-            sub_w = w[k, [0, 2]]
-            sub_C = np.array([[d3 / D2, -d5 / D2], [-d5 / D2, d1 / D2]])
-            normalization = np.sqrt(np.power(2 * np.pi, 2) * D2)
-            exponent = np.einsum("i,ij,j->", sub_w, sub_C, sub_w)
+            x = w[k, [0, 2]]
+            cov = np.array([[d1, d5], [d5, d3]])
         elif sequence == "23":  # Marginalizing z1
-            sub_w = w[k, [1, 2]]
-            sub_C = np.array([[d3 / D1, -d6 / D1], [-d6 / D1, d2 / D1]])
-            normalization = np.sqrt(np.power(2 * np.pi, 2) * D1)
-            exponent = np.einsum("i,ij,j->", sub_w, sub_C, sub_w)
+            x = w[k, [1, 2]]
+            cov = np.array([[d2, d6], [d6, d3]])
         else:  # Without Marginalizing
-            normalization = np.sqrt(np.power(2 * np.pi, 3) * D)
-            exponent = np.einsum("i,ij,j->", w[k, :], C, w[k, :])
+            x = w[k, :]
+            cov = D
 
-        if (normalization == 0) or (t == t0):
-            p[k] = 0
-        else:
-            p[k] = (1 / normalization) * np.exp(-0.5 * exponent)
+        p[k] = multivariate_normal.pdf(x=x, cov=cov)
     return p  # shape (N,)

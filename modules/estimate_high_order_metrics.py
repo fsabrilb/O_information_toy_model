@@ -49,9 +49,10 @@ def estimate_oinfo_data_at_tau(
     params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
             - $k_{i}$: Amplitude of the temporal strength.
     tau : list or float
         Filtered time over simulated data.
@@ -61,7 +62,7 @@ def estimate_oinfo_data_at_tau(
     df_final : pd.DataFrame
         DataFrame with the O-information value:
             - time: Time of the simulated data filtered at tau.
-            - omega: O-information of the simulated data estimated with HoI
+            - omega: O-information of the simulated data estimated with the HoI
             library.
             - omega_t: Theoretical O-information of the noisy triplet
             interaction without drift for the given sequence (marginal or joint
@@ -75,9 +76,9 @@ def estimate_oinfo_data_at_tau(
 
     # Generate data for estimate O-information of triplet interaction
     data_ = np.column_stack((
-        df[df["time"] == tau]["z_2"].values,
+        df[df["time"] == tau]["z_0"].values,
         df[df["time"] == tau]["z_1"].values,
-        df[df["time"] == tau]["z_0"].values
+        df[df["time"] == tau]["z_2"].values
     ))
 
     # Define O-information model from HoI library classes
@@ -128,9 +129,10 @@ def estimate_oinfo_data(
     params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
             - $k_{i}$: Amplitude of the temporal strength.
     tqdm_bar : bool
         Progress bar in parallel run (default value is True).

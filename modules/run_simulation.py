@@ -23,6 +23,7 @@ pd.set_option("display.max_columns", None)
 # Simulate an O-information toy model path ----
 def simulate_toy_model_sample(
     mu_params: tuple,
+    drift_params: tuple,
     sigma_params: tuple,
     noise_params: tuple,
     log_path: str,
@@ -36,12 +37,14 @@ def simulate_toy_model_sample(
 
     .. math::
 
-        \dot{z}_{1}(t) &= \mu(\vec{z}) + \xi_{1} + f(t)\xi_{2} + g(t)\xi_{3} \\
-        \dot{z}_{2}(t) &= \xi_{2} \\
-        \dot{z}_{3}(t) &= \xi_{3}
+        dz_{1}(t) &= \mu_{1}(t)dt+\sigma_{1}dW_{1}(t)+m(z_{1},z_{2},z_{3})dt,\\
+        dz_{2}(t) &= \mu_{2}(t)dt + \sigma_{2}dW_{2}(t) + f_{2}(t)dW_{1}(t), \\
+        dz_{3}(t) &= \mu_{3}(t)dt + \sigma_{3}dW_{3}(t) + f_{3}(t)dW_{1}(t)
 
-    where $\mu\left(\vec{z}\right)$ is the stochastic drift vector, $\xi(t)$ is
-    a white noise vector. Also, we have the evolution parameters given by:
+    where $\boldsymbol{W}(t)=\left(W_{1}(t), W_{2}(t), W_{3}(t) \right)$ are
+    three independent Wiener process, $f_{2}(t)$ and $f_{3}(t)$ represent the
+    temporal strengths between $z_{1}(t)$ and $z_{2}(t)$, and $z_{1}(t)$ and
+    $z_{3}(t)$, respectively. Also, we have the evolution parameters given by:
         x0           = gidp_args_list[0]
         t0           = gidp_args_list[1]
         tf           = gidp_args_list[2]
@@ -51,10 +54,14 @@ def simulate_toy_model_sample(
     Parameters:
     ---------------------------------------------------------------------------
     mu_params : tuple
-        List of stochastic drift vector function parameters (mu_1, mu_2, mu_3).
+        Additional parameters required for the constant drift over Brownian
+        motions. The values are described by:
+            - $\mu_{j}$: Drift of the Brownian motion.
+    drift_params : tuple
+        List of stochastic drift vector function parameters (m_1, m_2, m_3).
     sigma_params : tuple
-        List of difussion matrix function parameters (a_1, b_1, c_1, k_1, a_2,
-        b_2, c_2, k_2).
+        List of difussion matrix function parameters (sigma_1, sigma_2,
+        sigma_3, a_1, b_1, c_1, k_1, a_2, b_2, c_2, k_2).
     noise_params : tuple
         List of noise vector type parameters, i.e., mean and variance of the
         white noise vector.
@@ -81,6 +88,12 @@ def simulate_toy_model_sample(
     df_gidp : pd.DataFrame
         Toy model path information
     """
+
+    # Definition of drift parameters (Brownian motion)
+    mu1 = mu_params[0]
+    mu2 = mu_params[1]
+    mu3 = mu_params[2]
+    mu = np.array([mu1, mu2, mu3])
 
     # Definition of the toy model parameters
     x0 = gidp_args_list[0]  # Initial value
@@ -110,11 +123,11 @@ def simulate_toy_model_sample(
     # Integration of stochastic differential equation
     for j in range(0, n_steps - 1):
         # Local update of drift vector and diffusion matrix
-        mu = gtm.estimate_drift_vector(z=z[j, :], params=mu_params)
+        drift = gtm.estimate_drift_vector(z=z[j, :], params=drift_params)
         sigma = gtm.estimate_diffusion_matrix(t=j*dt, params=sigma_params)
 
         # Update GIDP value
-        z[j + 1, :] = z[j, :] + mu * dt + np.matmul(sigma, dW[j, :])
+        z[j + 1, :] = z[j, :] + (mu + drift) * dt + np.matmul(sigma, dW[j, :])
 
     # Definition of final dataframe
     df_gidp = pd.DataFrame({
@@ -148,6 +161,7 @@ def simulate_toy_model_sample(
 # Simulation of multiple toy model (TM) paths ----
 def simulate_toy_model(
     mu_params: tuple,
+    drift_params: tuple,
     sigma_params: tuple,
     noise_params: tuple,
     gidp_args_list: list,
@@ -162,12 +176,14 @@ def simulate_toy_model(
 
     .. math::
 
-        \dot{z}_{1}(t) &= \mu(\vec{z}) + \xi_{1} + f(t)\xi_{2} + g(t)\xi_{3} \\
-        \dot{z}_{2}(t) &= \xi_{2} \\
-        \dot{z}_{3}(t) &= \xi_{3}
+        dz_{1}(t) &= \mu_{1}(t)dt+\sigma_{1}dW_{1}(t)+m(z_{1},z_{2},z_{3})dt,\\
+        dz_{2}(t) &= \mu_{2}(t)dt + \sigma_{2}dW_{2}(t) + f_{2}(t)dW_{1}(t), \\
+        dz_{3}(t) &= \mu_{3}(t)dt + \sigma_{3}dW_{3}(t) + f_{3}(t)dW_{1}(t)
 
-    where $\mu\left(\vec{z}\right)$ is the stochastic drift vector, $\xi(t)$ is
-    a white noise vector. Also, we have the evolution parameters given by:
+    where $\boldsymbol{W}(t)=\left(W_{1}(t), W_{2}(t), W_{3}(t) \right)$ are
+    three independent Wiener process, $f_{2}(t)$ and $f_{3}(t)$ represent the
+    temporal strengths between $z_{1}(t)$ and $z_{2}(t)$, and $z_{1}(t)$ and
+    $z_{3}(t)$, respectively. Also, we have the evolution parameters given by:
         x0           = gidp_args_list[k, 0]
         t0           = gidp_args_list[k, 1]
         tf           = gidp_args_list[k, 2]
@@ -178,10 +194,14 @@ def simulate_toy_model(
     Parameters:
     ---------------------------------------------------------------------------
     mu_params : tuple
-        List of stochastic drift vector function parameters (mu_1, mu_2, mu_3).
+        Additional parameters required for the constant drift over Brownian
+        motions. The values are described by:
+            - $\mu_{j}$: Drift of the Brownian motion.
+    drift_params : tuple
+        List of stochastic drift vector function parameters (m_1, m_2, m_3).
     sigma_params : tuple
-        List of difussion matrix function parameters (a_1, b_1, c_1, k_1, a_2,
-        b_2, c_2, k_2).
+        List of difussion matrix function parameters (sigma_1, sigma_2,
+        sigma_3, a_1, b_1, c_1, k_1, a_2, b_2, c_2, k_2).
     noise_params : tuple
         List of noise vector type parameters, i.e., mean and variance of the
         white noise vector.
@@ -215,6 +235,7 @@ def simulate_toy_model(
     fun_local = partial(
         simulate_toy_model_sample,
         mu_params,
+        drift_params,
         sigma_params,
         noise_params,
         log_path,

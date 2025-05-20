@@ -41,30 +41,31 @@ def plot_theoretical_oinfo(
 
     .. math::
 
-        \Omega(z_{1}, z_{2}, z_{3}) &= \frac{1}{2\ln{2}}\ln{\left(
-                                    \frac{D(t) d_{1}(t) d_{2}(t) d_{3}(t)}
-                                    {D_{1}(t) D_{2}(t) D_{3}(t)}\right)}
+        \Omega(t)   &= \frac{1}{2\ln{2}}\ln{\left(
+                    \frac{\det{\left(D(t)\right)} d_{1}(t) d_{2}(t) d_{3}(t)}
+                    {D_{1}(t) D_{2}(t) D_{3}(t)}\right)}
 
     where
 
     .. math::
 
-        f(t) &= k_{1} t^{a_{1}}e^{-b_{1}t}\ln^{c_{1}}{(t + 1)} \\
-        g(t) &= k_{2} t^{a_{2}}e^{-b_{2}t}\ln^{c_{2}}{(t + 1)} \\
-        d_{1}(t) &= \int_{t_{0}}^{t}d\tau=t-t_{0} \\
-        d_{2}(t) &= \int_{t_{0}}^{t}\left[1+f^{2}(\tau)\right]d\tau \\
-        d_{3}(t) &= \int_{t_{0}}^{t}\left[1+g^{2}(\tau)\right]d\tau \\
-        d_{4}(t) &= \int_{t_{0}}^{t}f(\tau)d\tau \\
-        d_{5}(t) &= \int_{t_{0}}^{t}g(\tau)d\tau \\
-        d_{6}(t) &= \int_{t_{0}}^{t}f(\tau)g(\tau)d\tau \\
+        f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, \varphi_{1}) \\
+        f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, \varphi_{2}) \\
+        d_{1}(t) &= \sigma_{1}^{2}(t-t_{0}) \\
+        d_{2}(t) &= \int_{t_{0}}^{t}[\sigma_{2}^{2}+f_{2}^{2}(\tau)]d\tau \\
+        d_{3}(t) &= \int_{t_{0}}^{t}[\sigma_{3}^{2}+f_{3}^{2}(\tau)]d\tau \\
+        d_{4}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau \\
+        d_{5}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau \\
+        d_{6}(t) &= \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau \\
         D_{1}(t) &= d_{2}(t) d_{3}(t) - d_{6}^{2}(t) \\
         D_{2}(t) &= d_{1}(t) d_{3}(t) - d_{5}^{2}(t) \\
-        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t) \\
-        D(t) &= \det{\left(C\right)}
+        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t)
 
-    with $a_{i}\geq0$, $b_{i}\geq0$, $c_{i}\geq0$, and $k_{i}\in[0,1]$ for all
-    $i\in\{1, 2\}$. Also, the elements of covariance matrix and minors are
-    plotted.
+    with $\alpha_{i}\geq0$, $\beta_{i}\geq0$, $\gamma_{i}\geq0$, and
+    $\varphi_{i}=k_{i}\sigma_{1}$, with $k_{i}\in[0,1]$ for all $i\in\{1, 2\}$.
+    Also, $\sigma_{j}\geq0$, for all $j\in\{1, 2, 3\}$, and $D(t)$ is the
+    covariance matrix. Furthermore, the elements of covariance matrix and
+    minors are plotted.
 
     Parameters:
     -----------
@@ -75,9 +76,10 @@ def plot_theoretical_oinfo(
     params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
             - $k_{i}$: Amplitude of the temporal strength.
     width : int
         Width of final plot (default value 12)
@@ -101,7 +103,7 @@ def plot_theoretical_oinfo(
     fig
         Figure of the theoretical temporal evolution of the O-information and
         the covariance matrix elements.
-    axes_small
+    axes
         Axes of the theoretical temporal evolution of the O-information and the
         covariance matrix elements to add more plots.
     """
@@ -160,7 +162,7 @@ def plot_theoretical_oinfo(
         9: [D3, [2, 2]],
         10: [D, [3, 0]]
     }
-    axes_small = []
+    axes = []
     for n, data in dicc_plot.items():
         # Print actual plot row and column
         row, col = data[1]
@@ -205,7 +207,7 @@ def plot_theoretical_oinfo(
         ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
         ax.tick_params(axis="x", labelrotation=90)
 
-        axes_small.append(ax)
+        axes.append(ax)
 
     # Main subplot in the lower half (right corner)
     oinfo = [
@@ -253,13 +255,12 @@ def plot_theoretical_oinfo(
     ax_1.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
     ax_1.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
     ax_1.tick_params(axis="x", labelrotation=90)
-
-    axes_small.append(ax_1)
+    axes.append(ax_1)
 
     plt.tight_layout()
     plt.close()
 
-    return fig, axes_small
+    return fig, axes
 
 
 # Plot theoretical Probability Density Function (PDF) for non-drift case ----
@@ -269,7 +270,8 @@ def plot_theoretical_pdf(
     z_bounds: np.ndarray,
     points: np.ndarray,
     z0: np.ndarray,
-    params: tuple,
+    mu_params: tuple,
+    sigma_params: tuple,
     width: float = 12,
     height: float = 28,
     fontsize_labels: float = 13.5,
@@ -294,22 +296,23 @@ def plot_theoretical_pdf(
 
     .. math::
 
-        w(z)=z-z_{0} \\
-        f(t) &= k_{1} t^{a_{1}}e^{-b_{1}t}\ln^{c_{1}}{(t)} \\
-        g(t) &= k_{2} t^{a_{2}}e^{-b_{2}t}\ln^{c_{2}}{(t)} \\
-        d_{1}(t) &= \int_{t_{0}}^{t}d\tau=t-t_{0} \\
-        d_{2}(t) &= \int_{t_{0}}^{t}\left[1+f^{2}(\tau)\right]d\tau \\
-        d_{3}(t) &= \int_{t_{0}}^{t}\left[1+g^{2}(\tau)\right]d\tau \\
-        d_{4}(t) &= \int_{t_{0}}^{t}f(\tau)d\tau \\
-        d_{5}(t) &= \int_{t_{0}}^{t}g(\tau)d\tau \\
-        d_{6}(t) &= \int_{t_{0}}^{t}f(\tau)g(\tau)d\tau \\
+        w(z)=z-z_{0}-\mu(t-t_{0}) \\
+        f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, \varphi_{1}) \\
+        f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, \varphi_{2}) \\
+        d_{1}(t) &= \sigma_{1}^{2}(t-t_{0}) \\
+        d_{2}(t) &= \int_{t_{0}}^{t}[\sigma_{2}^{2}+f_{2}^{2}(\tau)]d\tau \\
+        d_{3}(t) &= \int_{t_{0}}^{t}[\sigma_{3}^{2}+f_{3}^{2}(\tau)]d\tau \\
+        d_{4}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau \\
+        d_{5}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau \\
+        d_{6}(t) &= \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau \\
         D_{1}(t) &= d_{2}(t) d_{3}(t) - d_{6}^{2}(t) \\
         D_{2}(t) &= d_{1}(t) d_{3}(t) - d_{5}^{2}(t) \\
-        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t) \\
-        D(t) &= \det{\left(C\right)}
+        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t)
 
-    with $a_{i}\geq0$, $b_{i}\geq0$, $c_{i}\geq0$, and $k_{i}\in[0,1]$ for all
-    $i\in\{1, 2\}$.
+    with $\alpha_{i}\geq0$, $\beta_{i}\geq0$, $\gamma_{i}\geq0$, and
+    $\varphi_{i}=k_{i}\sigma_{1}$, with $k_{i}\in[0,1]$ for all $i\in\{1, 2\}$.
+    Also, $\sigma_{j}\geq0$, for all $j\in\{1, 2, 3\}$, and $D(t)$ is the
+    covariance matrix.
 
     Parameters:
     -----------
@@ -323,12 +326,17 @@ def plot_theoretical_pdf(
         Number of points per coordinate (stochastic variable).
     z0 : np.ndarray
         Initial condition of the toy model path.
-    params : tuple
+    mu_params : tuple
+        Additional parameters required for the constant drift over Brownian
+        motions. The values are described by:
+            - $\mu_{j}$: Drift of the Brownian motion.
+    sigma_params : tuple
         Additional parameters required for the diffusion matrix function. The
         values are described by:
-            - $a_{i}$: Strength of the polynomial interaction.
-            - $b_{i}$: Strength of the exponential interaction.
-            - $c_{i}$: Strength of the logarithmic interaction.
+            - $\sigma_{j}$: Strength of the white noise.
+            - $\alpha_{i}$: Strength of the polynomial interaction.
+            - $\beta_{i}$: Strength of the exponential interaction.
+            - $\gamma_{i}$: Strength of the logarithmic interaction.
             - $k_{i}$: Amplitude of the temporal strength.
     width : int
         Width of final plot (default value 12)
@@ -360,13 +368,14 @@ def plot_theoretical_pdf(
     df : pd.DataFrame
         Dataframe with the theoretical values at a time t.
     """
+
     # Definition of parameters (diffusion integrals)
-    d1 = gtm.estimate_dn(t=t, t0=t0, n=1, params=params)
-    d2 = gtm.estimate_dn(t=t, t0=t0, n=2, params=params)
-    d3 = gtm.estimate_dn(t=t, t0=t0, n=3, params=params)
-    d4 = gtm.estimate_dn(t=t, t0=t0, n=4, params=params)
-    d5 = gtm.estimate_dn(t=t, t0=t0, n=5, params=params)
-    d6 = gtm.estimate_dn(t=t, t0=t0, n=6, params=params)
+    d1 = gtm.estimate_dn(t=t, t0=t0, n=1, params=sigma_params)
+    d2 = gtm.estimate_dn(t=t, t0=t0, n=2, params=sigma_params)
+    d3 = gtm.estimate_dn(t=t, t0=t0, n=3, params=sigma_params)
+    d4 = gtm.estimate_dn(t=t, t0=t0, n=4, params=sigma_params)
+    d5 = gtm.estimate_dn(t=t, t0=t0, n=5, params=sigma_params)
+    d6 = gtm.estimate_dn(t=t, t0=t0, n=6, params=sigma_params)
 
     # Initialize Plot data
     rcParams.update({
@@ -400,7 +409,8 @@ def plot_theoretical_pdf(
             t0=t0,
             z=z,
             z0=z0,
-            params=params,
+            mu_params=mu_params,
+            sigma_params=sigma_params,
             sequence=sequence
         )
         df.append(pd.DataFrame({
@@ -549,4 +559,5 @@ def plot_theoretical_pdf(
 
     plt.tight_layout()
     plt.close()
+
     return fig, axes, df
