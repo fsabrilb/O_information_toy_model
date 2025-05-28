@@ -9,29 +9,37 @@ This framework can serve both as a pedagogical tool and as a sandbox for testing
 ## Introduction
 
 The O-information toy model or _the noisy triplet interaction_ is based on a set of coupled stochastic differential equations (_SDEs_) given by:
+
 \begin{align}
     dz_{1}(t) &= \mu_{1}(t)dt + \sigma_{1}dW_{1}(t) + m(z_{1}, z_{2}, z_{3})dt, \\
     dz_{2}(t) &= \mu_{2}(t)dt + \sigma_{2}dW_{2}(t) + f_{2}(t)dW_{1}(t), \\
     dz_{3}(t) &= \mu_{3}(t)dt + \sigma_{3}dW_{3}(t) + f_{3}(t)dW_{1}(t)
 \end{align}
+
 where $\boldsymbol{W}(t)=\left(W_{1}(t), W_{2}(t), W_{3}(t) \right)$ are three independent Wiener process, $f_{2}(t)$ and $f_{3}(t)$ represent the temporal strengths between $z_{1}(t)$ and $z_{2}(t)$, and $z_{1}(t)$ and $z_{3}(t)$, respectively. For both temporal strengths, we assume that:
+
 \begin{align}
     f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, k_{1}\sigma_{1}) \tag{4}, \\
     f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, k_{2}\sigma_{1}) \tag{5}, 
 \end{align}
+
 where
+
 \begin{equation}
     \Phi(t, \alpha, \beta, \gamma, \varphi) = \varphi\; t^{\alpha} e^{-\beta t} \ln^{\gamma}{(t+1)}. \tag{6}
 \end{equation}
 
 Also, for the drift $m\left(\boldsymbol{z}\right)$, we assume the usual terms for the high-order interactions, i.e., an interaction of the form
+
 \begin{align}
     m(\boldsymbol{z}) &= m_{1}e_{1}(z_{1}, z_{2}, z_{3}) + m_{2}e_{2}(z_{1}, z_{2}, z_{3}) + m_{3}e_{3}(z_{1}, z_{2}, z_{3}) \notag \\
     &= m_{1}\left(z_{1} + z_{2} + z_{3}\right) + m_{2}\left(z_{1}z_{2} + z_{1}z_{3} + z_{2}z_{3}\right) + m_{3}z_{1}z_{2}z_{3}, \tag{7}
 \end{align}
+
 where $e_{1}(z_{1}, z_{2}, z_{3})$, $e_{2}(z_{1}, z_{2}, z_{3})$, and $e_{3}(z_{1}, z_{2}, z_{3})$ are named the _elementary symmetric polynomials_.
 
 It is important to highlight that $\boldsymbol{z}_{0}=(z_{01}, z_{02}, z_{03})$ is the initial condition of the system, i.e., $\boldsymbol{z}(t=t_{0})=\boldsymbol{z}_{0}$, and the covariance matrix $C(t)$ are defined as:
+
 \begin{equation}
     D(t)=\left(\begin{array}{ccc}
         d_{1}(t) & d_{4}(t) & d_{5}(t) \\
@@ -43,7 +51,9 @@ It is important to highlight that $\boldsymbol{z}_{0}=(z_{01}, z_{02}, z_{03})$ 
         \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau & \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau & \int_{t_{0}}^{t}(\sigma_{3}^{2}+f_{3}^{2}(\tau))d\tau
     \end{array}\right) \tag{11},
 \end{equation}
+
 while $D_{1}(t)$, $D_{2}(t)$, and $D_{3}(t)$ are the principal minors given as
+
 \begin{align}
     D_{1}(t) &= d_{2}(t) d_{3}(t) - d_{6}^{2}(t), \tag{12} \\
     D_{2}(t) &= d_{1}(t) d_{3}(t) - d_{5}^{2}(t), \tag{13} \\
@@ -59,6 +69,7 @@ The structure of the data repository consists of:
     *   **estimate_moments_method.py:** Module designed for the estimation of mean and elements of the covariance matrix in the simulated data. Furthermore, the data is compared with the theoretical values to estimate the percentual error ($GPE(\%)$).
     *   **get_theoretical_model.py:** Module designed for the estimation of the theoretical expressions of the noisy triplet model (toy model for the O-information).
     *   **misc_functions.py:** Module designed for the auxiliary functions used in all modules. For instance, the parallelization of simulations.
+    *   **plot_drift_evolution:** Module designed for the plotting of temporal evolution of moments method and O-information **when the deterministic high-order interaction is non-null**. Additionally, make an animation for the marginal distribution fittings.
     *   **plot_simulated:** Module designed for the plotting of temporal evolution of moments method and O-information. Additionally, make an animation for the marginal distribution fittings.
     *   **plot_theoretical_model:** Module designed for the plotting of theoretical temporal evolution of the marginal probability density functions.
     *   **run_simulation:** Module designed for the parallel running of the simulations.
@@ -71,7 +82,7 @@ The structure of the data repository consists of:
 
 ## Metadata of the data sets
 
-The metadata of the different dataframes obtained from the modules has similar structure where the ```time``` column refers to the computational time to integrate the stochastic processes and ```value``` column is the value of the stochastic processes for each time. Finally, other variables as ```simulation``` is in the dataframes and represents the simulation number (simulation ID).
+The metadata of the different dataframes obtained from the modules has similar structure where the ```time``` column refers to the computational time to integrate the stochastic processes and ```z_j``` column is the value of the stochastic processes for each time. Finally, other variables as ```simulation``` is in the dataframes and represents the simulation number (simulation ID).
 
 ## Scripts order
 
@@ -91,7 +102,7 @@ To estimate the O-information evolution: ```compare_oinfo.ipynb```
 
 ### Temporal evolution with drift
 
-To estimate the temporal evolution of the model when the drift vector is introduced: ```drift_evolution.ipynb``` (into development).
+To estimate the temporal evolution of the model when the drift vector is introduced: ```drift_evolution_m1.ipynb``` (single interactions), ```drift_evolution_m2.ipynb``` (pairwise interactions), ```drift_evolution_m3.ipynb``` (triplet interaction) _-into development-_.
 
 ## Code/Software
 

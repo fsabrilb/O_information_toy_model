@@ -119,9 +119,9 @@ def plot_moments_method(
 
     # Plot of covariance elements
     dicc_plot = {
-        "mean_1": ["$\\mu_{{1}}(t)$", [0, 0]],
-        "mean_2": ["$\\mu_{{2}}(t)$", [0, 1]],
-        "mean_3": ["$\\mu_{{3}}(t)$", [0, 2]],
+        "mean_1": ["$M_{{1}}(t)$", [0, 0]],
+        "mean_2": ["$M_{{2}}(t)$", [0, 1]],
+        "mean_3": ["$M_{{3}}(t)$", [0, 2]],
         "cov_11": ["$d_{{1}}(t)$", [1, 0]],
         "cov_22": ["$d_{{2}}(t)$", [1, 1]],
         "cov_33": ["$d_{{3}}(t)$", [1, 2]],
@@ -154,8 +154,24 @@ def plot_moments_method(
             mf.define_sci_notation_latex(number=mae, significant_figures=2)
         )
 
-        ax.plot(t, y, label=label_s, marker="o", ls="--", lw=1, ms=4)
-        ax.plot(t, yt, label=label_t, ls="solid", lw=2)
+        ax.plot(
+            t,
+            y,
+            label=label_s,
+            color="red",
+            marker="o",
+            ls="",
+            lw=0.5,
+            ms=4.5
+        )
+        ax.plot(
+            t,
+            yt,
+            label=label_t,
+            color="green",
+            ls="solid",
+            lw=3
+        )
 
         ax.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
         ax.set_ylabel(label, fontsize=fontsize_labels)
@@ -190,7 +206,7 @@ def plot_moments_method(
         axes.append(ax)
 
     # Main subplot in the lower half (Global Error)
-    title = "({}) Global Percentual Error $GPE(\\%)$".format(chr(97 + 9))
+    title = "({}) Global Percentage Error $GPE(\\%)$".format(chr(97 + 9))
     ax_1 = fig.add_subplot(gs[3, :])
     ax_1.plot(
         df_moments["time"],
@@ -198,12 +214,12 @@ def plot_moments_method(
         label="$GPE(\\%)$",
         marker="o",
         ls="--",
-        lw=1,
+        lw=0.5,
         ms=6
     )
     ax_1.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
     ax_1.set_ylabel(
-        "Global Percentual Error $GPE(\\%)$",
+        "Global Percentage Error $GPE(\\%)$",
         fontsize=fontsize_labels
     )
     ax_1.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
@@ -360,8 +376,24 @@ def plot_simulated_pdf(
             row, col = 0, int(seq) - 1
             z = {"1": z1, "2": z2, "3": z3}[seq]
             ax = fig.add_subplot(gs[row, col])
-            ax.plot(z, psi, label=label, marker="o", ls="--", lw=1, ms=4)
-            ax.plot(z, psi_t, label=label_t, ls="solid", lw=3)
+            ax.plot(
+                z,
+                psi,
+                label=label,
+                color="red",
+                marker="o",
+                ls="",
+                lw=0.5,
+                ms=4.5
+            )
+            ax.plot(
+                z,
+                psi_t,
+                label=label_t,
+                color="green",
+                ls="solid",
+                lw=3
+            )
             ax.set_xlabel("$z_{{{}}}$".format(seq), fontsize=fontsize_labels)
             ax.set_ylabel(label, fontsize=fontsize_labels)
             ax.legend(fancybox=fancy_legend, fontsize=fontsize_legend)
@@ -660,15 +692,17 @@ def plot_simulated_oinfo(
         df_oinfo["time"],
         df_oinfo["omega"],
         label="Simulated data",
+        color="red",
         marker="o",
-        ls="--",
-        lw=1,
+        ls="",
+        lw=0.5,
         ms=6
     )
     ax_1.plot(
         df_oinfo["time"],
         df_oinfo["omega_t"],
         label="Theoretical",
+        color="green",
         ls="solid",
         lw=3
     )
@@ -855,8 +889,24 @@ def animate_simulated_pdf(
                 zl = {"1": z1l, "2": z2l, "3": z3l}[seq]
                 zu = {"1": z1u, "2": z2u, "3": z3u}[seq]
                 ax = fig.add_subplot(gs[row, col])
-                ax.plot(z, psi, label=label, marker="o", ls="--", lw=1, ms=4)
-                ax.plot(z, psi_t, label=label_t, ls="solid", lw=3)
+                ax.plot(
+                    z,
+                    psi,
+                    label=label,
+                    color="red",
+                    marker="o",
+                    ls="",
+                    lw=0.5,
+                    ms=4.5
+                )
+                ax.plot(
+                    z,
+                    psi_t,
+                    label=label_t,
+                    color="green",
+                    ls="solid",
+                    lw=3
+                )
                 ax.set_xlabel(
                     "$z_{{{}}}$".format(seq),
                     fontsize=fontsize_labels
