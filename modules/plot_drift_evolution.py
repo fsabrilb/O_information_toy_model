@@ -6,6 +6,7 @@ Created on Mon March 03 2025
 """
 
 # Libraries ----
+import re
 import warnings
 import numpy as np  # type: ignore
 import pandas as pd  # type: ignore
@@ -22,6 +23,40 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas  # t
 
 # Global options ----
 warnings.filterwarnings("ignore")
+
+
+# Standardize deterministic HoI labels ----
+def format_m_string(s: str, tol: float = 1e-12) -> str:
+    r"""
+    Transform a string like 'm1_-0.6_m2_0_m3_0.2' into a LaTeX-like format:
+        '$m_{1}=-0.6\; m_{3}=0.2$'
+
+    Drops any $m_{i}$ term whose value is numerically zero ($|m_i| <= tol$).
+
+    Parameters
+    ----------
+    s : str
+        String of the form 'm1_val1_m2_val2_m3_val3'
+    tol : float
+        Numerical tolerance to treat small values as zero (default 1e-12)
+    """
+    # Find all m<number>_<value> pairs
+    pairs = re.findall(
+        r"m(\d+)_([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)",
+        s
+    )
+
+    formatted_terms = []
+    for i, v in pairs:
+        val = float(v)
+        if abs(val) > tol:  # keep only nonzero terms
+            formatted_terms.append(f"m_{{{i}}}={v}")
+
+    if not formatted_terms:
+        return "$NTI$"  # fallback if all are zero
+
+    label = "$" + "\\; ".join(formatted_terms) + "$"
+    return label
 
 
 # Plot moments method for non-drift case ----
@@ -107,19 +142,19 @@ def plot_moments_method(
 
     # Plot of covariance elements
     dicc_plot = {
-        "mean_1": ["$M_{{1}}(t)$", [0, 0]],
-        "mean_2": ["$M_{{2}}(t)$", [0, 1]],
-        "mean_3": ["$M_{{3}}(t)$", [0, 2]],
-        "cov_11": ["$d_{{1}}(t)$", [1, 0]],
-        "cov_22": ["$d_{{2}}(t)$", [1, 1]],
-        "cov_33": ["$d_{{3}}(t)$", [1, 2]],
-        "cov_12": ["$d_{{4}}(t)$", [2, 0]],
-        "cov_13": ["$d_{{5}}(t)$", [2, 1]],
-        "cov_23": ["$d_{{6}}(t)$", [2, 2]]
+        "mean_1": ["$M_{{1}}(t)$", [0, 0], "symlog"],
+        "mean_2": ["$M_{{2}}(t)$", [0, 1], "linear"],
+        "mean_3": ["$M_{{3}}(t)$", [0, 2], "linear"],
+        "cov_11": ["$d_{{1}}(t)$", [1, 0], "log"],
+        "cov_22": ["$d_{{2}}(t)$", [1, 1], "linear"],
+        "cov_33": ["$d_{{3}}(t)$", [1, 2], "linear"],
+        "cov_12": ["$d_{{4}}(t)$", [2, 0], "symlog"],
+        "cov_13": ["$d_{{5}}(t)$", [2, 1], "symlog"],
+        "cov_23": ["$d_{{6}}(t)$", [2, 2], "symlog"]
     }
 
     axes = []
-    for m, (label, position) in dicc_plot.items():
+    for m, (label, position, y_scale) in dicc_plot.items():
         row, col = position[0], position[1]
         mask = (df_moments["parameter"] == m)
         if df_moments[mask].empty:
@@ -127,29 +162,53 @@ def plot_moments_method(
 
         # Plot values
         ax = fig.add_subplot(gs[row, col])
-        subset = df_moments[mask]
-        t = subset["time"].values
-        y = subset["value"].values
-        yt = subset["value_t"].values
-        label_s = "Simulated data"
         label_t = "NTI"
-        title = "({}) {}".format(chr(col + 3 * row + 97), label)
+        if "label" in df_moments.columns:
+            labels_hoi = df_moments["label"].unique()
+            color_t = "black"
+            for l_hoi in labels_hoi:
+                mask_hoi = ((mask) & (df_moments["label"] == l_hoi))
+                subset = df_moments[mask_hoi]
+                t = subset["time"].values
+                y = subset["value"].values
+                yt = subset["value_t"].values
+                label_s = format_m_string(s=l_hoi)
+                title = "({}) {}".format(chr(col + 3 * row + 97), label)
 
-        ax.plot(
-            t,
-            y,
-            label=label_s,
-            color="red",
-            marker="o",
-            ls="",
-            lw=0.5,
-            ms=5.0
-        )
+                ax.plot(
+                    t,
+                    y,
+                    label=label_s,
+                    marker="o",
+                    ls="",
+                    lw=0.5,
+                    ms=5.0
+                )
+        else:
+            color_t = "green"
+            subset = df_moments[mask]
+            t = subset["time"].values
+            y = subset["value"].values
+            yt = subset["value_t"].values
+            label_s = "Simulated data"
+            title = "({}) {}".format(chr(col + 3 * row + 97), label)
+
+            ax.plot(
+                t,
+                y,
+                label=label_s,
+                color="red",
+                marker="o",
+                ls="",
+                lw=0.5,
+                ms=5.0
+            )
+
         ax.plot(
             t,
             yt,
             label=label_t,
-            color="green",
+            color=color_t,
             ls="--",
             lw=2.0
         )
@@ -183,6 +242,19 @@ def plot_moments_method(
         ax.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
         ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
         ax.tick_params(axis="x", labelrotation=90)
+        if y_scale == "symlog":
+            ax.set_yscale(
+                y_scale,
+                subs=[2, 3, 4, 5, 6, 7, 8, 9],
+                linscale=1e-3,
+                linthresh=1e-3
+            )
+        elif y_scale == "log":
+            ax.set_yscale(
+                y_scale,
+                subs=[2, 3, 4, 5, 6, 7, 8, 9]
+            )
+        # ax.set_ylim(np.nanmin(yt), np.nanmax(yt))
 
         axes.append(ax)
 
@@ -578,21 +650,44 @@ def plot_simulated_oinfo(
     title = "({}) {}".format(chr(97), label)
 
     ax_1 = fig.add_subplot(gs[0, :])
+    if "label" in df_oinfo.columns:
+        labels_hoi = df_oinfo["label"].unique()
+        color_t = "black"
+        for l_hoi in labels_hoi:
+            mask_hoi = (df_oinfo["label"] == l_hoi)
+            subset = df_oinfo[mask_hoi]
+            t = subset["time"].values
+            y = subset["omega"].values
+            yt = subset["omega_t"].values
+            label_s = format_m_string(s=l_hoi)
+            label_t = "NTI"
+
+            ax_1.plot(t, y, label=label_s, marker="o", ls="", lw=0.5, ms=6.0)
+    else:
+        color_t = "green"
+        subset = df_oinfo
+        t = subset["time"].values
+        y = subset["omega"].values
+        yt = subset["omega_t"].values
+        label_s = "Simulated data"
+        label_t = "NTI"
+
+        ax_1.plot(
+            t,
+            y,
+            label=label_s,
+            color="red",
+            marker="o",
+            ls="",
+            lw=0.5,
+            ms=6.0
+        )
+
     ax_1.plot(
-        df_oinfo["time"],
-        df_oinfo["omega"],
-        label="Simulated data",
-        color="red",
-        marker="o",
-        ls="",
-        lw=0.5,
-        ms=6
-    )
-    ax_1.plot(
-        df_oinfo["time"],
-        df_oinfo["omega_t"],
-        label="NTI",
-        color="green",
+        t,
+        yt,
+        label=label_t,
+        color=color_t,
         ls="solid",
         lw=3
     )
@@ -627,6 +722,13 @@ def plot_simulated_oinfo(
     ax_1.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
     ax_1.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
     ax_1.tick_params(axis="x", labelrotation=90)
+    # ax_1.set_yscale(
+    #     "symlog",
+    #     subs=[2, 3, 4, 5, 6, 7, 8, 9],
+    #     linscale=1e-6,
+    #     linthresh=1e-6
+    # )
+    # ax_1.set_ylim(np.nanmin(yt), np.nanmax(yt))
 
     plt.tight_layout()
     plt.close()
