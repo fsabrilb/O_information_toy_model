@@ -39,6 +39,11 @@ def format_m_string(s: str, tol: float = 1e-12) -> str:
         String of the form 'm1_val1_m2_val2_m3_val3'
     tol : float
         Numerical tolerance to treat small values as zero (default 1e-12)
+
+    Returns:
+    --------
+    str
+        Label as LaTeX string
     """
     # Find all m<number>_<value> pairs
     pairs = re.findall(
@@ -57,6 +62,51 @@ def format_m_string(s: str, tol: float = 1e-12) -> str:
 
     label = "$" + "\\; ".join(formatted_terms) + "$"
     return label
+
+
+# Marker chooser for deterministic HoI labels ----
+def marker_for_mlabel(s: str, tol: float = 1e-12) -> str:
+    r"""
+    Map combinations like 'm1_..._m2_..._m3_...' -> distinct markers. Uses
+    presence of the keys regardless of the numeric values (zeros will be
+    dropped by format_m_string).
+
+    Parameters
+    ----------
+    s : str
+        String of the form 'm1_val1_m2_val2_m3_val3'
+    tol : float
+        Numerical tolerance to treat small values as zero (default 1e-12)
+
+    Returns:
+    --------
+    str
+        Map for m's label markers
+    """
+    # Find all m<number>_<value> pairs
+    pairs = re.findall(
+        r"m(\d+)_([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)",
+        s
+    )
+
+    lbl = []
+    for i, v in pairs:
+        val = float(v)
+        if abs(val) > tol:  # keep only nonzero terms
+            lbl.append(f"m{i}")
+
+    # Map labels to markers
+    present = tuple(sorted({k for k in ("m1", "m2", "m3") if k in lbl}))
+    table = {
+        ("m1",): "o",
+        ("m2",): "^",
+        ("m3",): "*",
+        ("m1", "m2"): "s",
+        ("m1", "m3"): "v",
+        ("m2", "m3"): "P",
+        ("m1", "m2", "m3"): "D",
+    }
+    return table.get(present, "o")
 
 
 # Plot moments method for non-drift case ----
@@ -139,6 +189,20 @@ def plot_moments_method(
         width_ratios=[1, 1, 1],  # ncols
         height_ratios=[1, 1, 1]  # nrows
     )
+    color_map = {
+        "$m_{1}=-0.6$": "#F9A3A3",
+        "$m_{1}=-0.2$": "#EF5A5A",
+        "$m_{1}=0.2$": "#C62828",
+        "$m_{1}=0.6$": "#8B0000",
+        "$m_{2}=-0.6$": "#76D7EA",
+        "$m_{2}=-0.2$": "#00ACC1",
+        "$m_{2}=0.2$": "#0077BE",
+        "$m_{2}=0.6$": "#004B87",
+        "$m_{3}=-0.6$": "#A8E063",
+        "$m_{3}=-0.2$": "#66BB6A",
+        "$m_{3}=0.2$": "#2E7D32",
+        "$m_{3}=0.6$": "#145A32"
+    }
 
     # Plot of covariance elements
     dicc_plot = {
@@ -150,7 +214,7 @@ def plot_moments_method(
         "cov_33": ["$d_{{3}}(t)$", [1, 2], "linear"],
         "cov_12": ["$d_{{4}}(t)$", [2, 0], "symlog"],
         "cov_13": ["$d_{{5}}(t)$", [2, 1], "symlog"],
-        "cov_23": ["$d_{{6}}(t)$", [2, 2], "symlog"]
+        "cov_23": ["$d_{{6}}(t)$", [2, 2], "linear"]
     }
 
     axes = []
@@ -173,17 +237,14 @@ def plot_moments_method(
                 y = subset["value"].values
                 yt = subset["value_t"].values
                 label_s = format_m_string(s=l_hoi)
+                ms = marker_for_mlabel(s=l_hoi)
                 title = "({}) {}".format(chr(col + 3 * row + 97), label)
 
-                ax.plot(
-                    t,
-                    y,
-                    label=label_s,
-                    marker="o",
-                    ls="",
-                    lw=0.5,
-                    ms=5.0
-                )
+                if label_s in color_map.keys():
+                    c = color_map[label_s]
+                    ax.plot(t, y, label=label_s, marker=ms, c=c, ls="", lw=0.5, ms=7.0)  # noqa: 501
+                else:
+                    ax.plot(t, y, label=label_s, marker=ms, ls="", lw=0.5, ms=7.0)  # noqa: 501
         else:
             color_t = "green"
             subset = df_moments[mask]
@@ -201,7 +262,7 @@ def plot_moments_method(
                 marker="o",
                 ls="",
                 lw=0.5,
-                ms=5.0
+                ms=7.0
             )
 
         ax.plot(
@@ -209,18 +270,20 @@ def plot_moments_method(
             yt,
             label=label_t,
             color=color_t,
-            ls="--",
-            lw=2.0
+            ls="-",
+            lw=2.5
         )
 
         ax.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
         ax.set_ylabel(label, fontsize=fontsize_labels)
         ax.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
-        ax.legend(
-            fancybox=fancy_legend,
-            shadow=True,
-            fontsize=fontsize_legend
-        )
+
+        if m == "mean_3":
+            ax.legend(
+                fancybox=fancy_legend,
+                shadow=True,
+                fontsize=fontsize_legend
+            )
         ax.tick_params(
             which="major",
             direction="in",
@@ -246,7 +309,6 @@ def plot_moments_method(
             ax.set_yscale(
                 y_scale,
                 subs=[2, 3, 4, 5, 6, 7, 8, 9],
-                linscale=1e-3,
                 linthresh=1e-3
             )
         elif y_scale == "log":
@@ -558,7 +620,8 @@ def plot_simulated_oinfo(
     nx_breaks: int = 10,
     ny_breaks: int = 10,
     fancy_legend: bool = False,
-    usetex: bool = False
+    usetex: bool = False,
+    ls: str = ""
 ):
     r"""
     Plot the O-information of an instantatenous noisy triplet interaction
@@ -618,6 +681,8 @@ def plot_simulated_oinfo(
         Fancy legend output (default value False)
     usetex : bool
         Use LaTeX for renderized plots (default value False)
+    ls : str
+        Linestyle for the plots (default value is '')
 
     Returns:
     --------
@@ -644,6 +709,20 @@ def plot_simulated_oinfo(
         width_ratios=[1, 1, 1],  # ncols
         height_ratios=[1]  # nrows
     )
+    color_map = {
+        "$m_{1}=-0.6$": "#F9A3A3",
+        "$m_{1}=-0.2$": "#EF5A5A",
+        "$m_{1}=0.2$": "#C62828",
+        "$m_{1}=0.6$": "#8B0000",
+        "$m_{2}=-0.6$": "#76D7EA",
+        "$m_{2}=-0.2$": "#00ACC1",
+        "$m_{2}=0.2$": "#0077BE",
+        "$m_{2}=0.6$": "#004B87",
+        "$m_{3}=-0.6$": "#A8E063",
+        "$m_{3}=-0.2$": "#66BB6A",
+        "$m_{3}=0.2$": "#2E7D32",
+        "$m_{3}=0.6$": "#145A32"
+    }
 
     # Main subplot in the lower half (right corner)
     label = "O-information $\\Omega(t)$"
@@ -661,8 +740,14 @@ def plot_simulated_oinfo(
             yt = subset["omega_t"].values
             label_s = format_m_string(s=l_hoi)
             label_t = "NTI"
+            ms = marker_for_mlabel(s=l_hoi)
 
-            ax_1.plot(t, y, label=label_s, marker="o", ls="", lw=0.5, ms=6.0)
+            if label_s in color_map.keys():
+                c = color_map[label_s]
+                ax_1.plot(t, y, label=label_s, marker=ms, c=c, ls=ls, lw=2, ms=9.0)  # noqa: 501
+            else:
+                ax_1.plot(t, y, label=label_s, marker=ms, ls=ls, lw=2, ms=9.0)  # noqa: 501
+
     else:
         color_t = "green"
         subset = df_oinfo
@@ -678,9 +763,9 @@ def plot_simulated_oinfo(
             label=label_s,
             color="red",
             marker="o",
-            ls="",
+            ls="-",
             lw=0.5,
-            ms=6.0
+            ms=9.0
         )
 
     ax_1.plot(
@@ -692,7 +777,7 @@ def plot_simulated_oinfo(
         lw=3
     )
 
-    ax_1.axhline(y=0, c="black", ls="--", lw=2)
+    ax_1.axhline(y=0, c="black", ls="-", lw=3)
     ax_1.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
     ax_1.set_ylabel("$\\Omega(t)$", fontsize=fontsize_labels)
     ax_1.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
@@ -722,13 +807,6 @@ def plot_simulated_oinfo(
     ax_1.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
     ax_1.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
     ax_1.tick_params(axis="x", labelrotation=90)
-    # ax_1.set_yscale(
-    #     "symlog",
-    #     subs=[2, 3, 4, 5, 6, 7, 8, 9],
-    #     linscale=1e-6,
-    #     linthresh=1e-6
-    # )
-    # ax_1.set_ylim(np.nanmin(yt), np.nanmax(yt))
 
     plt.tight_layout()
     plt.close()
