@@ -122,12 +122,12 @@ def plot_moments_method(
         "mean_1": ["$M_{{1}}(t)$", [0, 0]],
         "mean_2": ["$M_{{2}}(t)$", [0, 1]],
         "mean_3": ["$M_{{3}}(t)$", [0, 2]],
-        "cov_11": ["$d_{{1}}(t)$", [1, 0]],
-        "cov_22": ["$d_{{2}}(t)$", [1, 1]],
-        "cov_33": ["$d_{{3}}(t)$", [1, 2]],
-        "cov_12": ["$d_{{4}}(t)$", [2, 0]],
-        "cov_13": ["$d_{{5}}(t)$", [2, 1]],
-        "cov_23": ["$d_{{6}}(t)$", [2, 2]]
+        "cov_11": ["$C_{{11}}(t)$", [1, 0]],
+        "cov_22": ["$C_{{22}}(t)$", [1, 1]],
+        "cov_33": ["$C_{{33}}(t)$", [1, 2]],
+        "cov_12": ["$C_{{12}}(t)$", [2, 0]],
+        "cov_13": ["$C_{{13}}(t)$", [2, 1]],
+        "cov_23": ["$C_{{23}}(t)$", [2, 2]]
     }
 
     axes = []
@@ -198,7 +198,7 @@ def plot_moments_method(
             length=6
         )
         ax.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
-        ax.xaxis.set_minor_locator(mtick.MaxNLocator(4 * nx_breaks))
+        ax.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
         ax.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
         ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
         ax.tick_params(axis="x", labelrotation=90)
@@ -217,10 +217,10 @@ def plot_moments_method(
         lw=0.5,
         ms=6
     )
-    ax_1.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
+    ax_1.set_xlabel("$t$", fontsize=fontsize_labels+3)
     ax_1.set_ylabel(
         "Global Percentage Error $GPE(\\%)$",
-        fontsize=fontsize_labels
+        fontsize=fontsize_labels+3
     )
     ax_1.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
     ax_1.legend(
@@ -254,7 +254,178 @@ def plot_moments_method(
     plt.tight_layout()
     plt.close()
 
-    return fig, axes
+    # Create figure - Correlation coefficients ------------------------------ #
+    fig_2 = plt.figure(figsize=(width, height // 2))  # Width x Height
+    gs = gridspec.GridSpec(
+        nrows=2,
+        ncols=3,
+        figure=fig,
+        width_ratios=[1, 1, 1],  # ncols
+        height_ratios=[1, 1]  # nrows
+    )
+
+    # Plot of correlations elements
+    dicc_plot_2 = {
+        "rho_12": ["$\\rho_{{12}}(t)$", [0]],
+        "rho_13": ["$\\rho_{{13}}(t)$", [1]],
+        "rho_23": ["$\\rho_{{23}}(t)$", [2]]
+    }
+
+    axes_2 = []
+    for m, (label, position) in dicc_plot_2.items():
+        col = position[0]
+        mask = (df_moments["parameter"] == m)
+        if df_moments[mask].empty:
+            continue
+
+        # Plot values
+        ax = fig_2.add_subplot(gs[0, col])
+        subset = df_moments[mask]
+        t = subset["time"].values
+        y = subset["value"].values
+        yt = subset["value_t"].values
+        label_s = "Simulated data"
+        label_t = "Theoretical"
+        r2 = 100 * mf.estimate_coefficient_of_determination(y=y, y_fitted=yt)
+        title = "({})".format(chr(col + 97))
+
+        ax.plot(
+            t,
+            y,
+            label=label_s,
+            color="red",
+            marker="o",
+            ls="",
+            lw=0.5,
+            ms=4.5
+        )
+        ax.plot(
+            t,
+            yt,
+            label=label_t,
+            color="green",
+            ls="solid",
+            lw=3
+        )
+
+        ax.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
+        ax.set_ylabel(label, fontsize=fontsize_labels)
+        ax.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
+        ax.legend(
+            fancybox=fancy_legend,
+            shadow=True,
+            fontsize=fontsize_legend
+        )
+        ax.tick_params(
+            which="major",
+            direction="in",
+            top=True,
+            right=True,
+            labelsize=fontsize_labels,
+            length=12
+        )
+        ax.tick_params(
+            which="minor",
+            direction="in",
+            top=True,
+            right=True,
+            labelsize=fontsize_labels,
+            length=6
+        )
+        ax.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
+        ax.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
+        ax.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
+        ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
+        ax.tick_params(axis="x", labelrotation=90)
+
+        axes_2.append(ax)
+
+    # Main subplot in the lower half (Sign of the O-information functional)
+    def g_func(rho_12, rho_13, rho_23):
+        s1 = 2 * rho_12 * rho_13 * rho_23
+        s2 = rho_12 * rho_12 * rho_13 * rho_13
+        s3 = rho_12 * rho_12 * rho_23 * rho_23
+        s4 = rho_13 * rho_13 * rho_23 * rho_23
+        s5 = np.power(rho_12 * rho_13 * rho_23, 2)
+        return s1 - s2 - s3 - s4 + s5
+
+    df_1 = df_moments[df_moments["parameter"] == "rho_12"]
+    df_2 = df_moments[df_moments["parameter"] == "rho_13"]
+    df_3 = df_moments[df_moments["parameter"] == "rho_23"]
+
+    t = df_1["time"].values
+    y = g_func(
+        rho_12=df_1["value"].values,
+        rho_13=df_2["value"].values,
+        rho_23=df_3["value"].values
+    )
+    yt = g_func(
+        rho_12=df_1["value_t"].values,
+        rho_13=df_2["value_t"].values,
+        rho_23=df_3["value_t"].values
+    )
+    r2 = 100 * mf.estimate_coefficient_of_determination(y=y, y_fitted=yt)
+    title = "(d)"
+
+    ax_2 = fig_2.add_subplot(gs[1, :])
+    ax_2.plot(
+        t,
+        y,
+        label=label_s,
+        color="red",
+        marker="o",
+        ls="",
+        lw=0.5,
+        ms=4.5
+    )
+    ax_2.plot(
+        t,
+        yt,
+        label=label_t,
+        color="green",
+        ls="solid",
+        lw=3
+    )
+    ax_2.axhline(y=0, c="black", ls="--", lw=2)
+
+    ax_2.set_xlabel("$t$", fontsize=fontsize_labels+3)
+    ax_2.set_ylabel(
+        "$g[\\rho_{{12}}, \\rho_{{13}}, \\rho_{{23}}]$",
+        fontsize=fontsize_labels+3
+    )
+    ax_2.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
+    ax_2.legend(
+        fancybox=fancy_legend,
+        shadow=True,
+        fontsize=fontsize_legend
+    )
+    ax_2.tick_params(
+        which="major",
+        direction="in",
+        top=True,
+        right=True,
+        labelsize=fontsize_labels,
+        length=12
+    )
+    ax_2.tick_params(
+        which="minor",
+        direction="in",
+        top=True,
+        right=True,
+        labelsize=fontsize_labels,
+        length=6
+    )
+    ax_2.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
+    ax_2.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
+    ax_2.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
+    ax_2.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
+    ax_2.tick_params(axis="x", labelrotation=90)
+    axes_2.append(ax_2)
+
+    plt.tight_layout()
+    plt.close()
+
+    return fig, axes, fig_2, axes_2
 
 
 # Plot simulated Probability Density Function (PDF) ----

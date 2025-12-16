@@ -13,13 +13,10 @@ import pandas as pd  # type: ignore
 import matplotlib.pyplot as plt  # type: ignore
 import matplotlib.ticker as mtick  # type: ignore
 import matplotlib.gridspec as gridspec  # type: ignore
-import matplotlib.animation as animation  # type: ignore
 
 
-from matplotlib import cm  # type: ignore
 from matplotlib import rcParams  # type: ignore
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas  # type: ignore # noqa: 501
-# plt.rcParams['animation.ffmpeg_path'] = r"C:\ffmpeg\bin\ffmpeg.exe"
 
 # Global options ----
 warnings.filterwarnings("ignore")
@@ -58,7 +55,7 @@ def format_m_string(s: str, tol: float = 1e-12) -> str:
             formatted_terms.append(f"m_{{{i}}}={v}")
 
     if not formatted_terms:
-        return "$NTI$"  # fallback if all are zero
+        return "$\\boldsymbol{m}=0$"  # fallback if all are zero
 
     label = "$" + "\\; ".join(formatted_terms) + "$"
     return label
@@ -177,7 +174,8 @@ def plot_moments_method(
     rcParams.update({
         "font.family": "serif",
         "text.usetex": usetex,
-        "pgf.rcfonts": False
+        "pgf.rcfonts": False,
+        "text.latex.preamble": r"\usepackage{amsmath}"
     })
 
     # Create figure
@@ -190,18 +188,18 @@ def plot_moments_method(
         height_ratios=[1, 1, 1]  # nrows
     )
     color_map = {
-        "$m_{1}=-0.6$": "#F9A3A3",
-        "$m_{1}=-0.2$": "#EF5A5A",
-        "$m_{1}=0.2$": "#C62828",
-        "$m_{1}=0.6$": "#8B0000",
-        "$m_{2}=-0.6$": "#76D7EA",
-        "$m_{2}=-0.2$": "#00ACC1",
-        "$m_{2}=0.2$": "#0077BE",
-        "$m_{2}=0.6$": "#004B87",
-        "$m_{3}=-0.6$": "#A8E063",
-        "$m_{3}=-0.2$": "#66BB6A",
-        "$m_{3}=0.2$": "#2E7D32",
-        "$m_{3}=0.6$": "#145A32"
+        "$m_{1}=-0.5$": "#F9A3A3",
+        "$m_{1}=-0.25$": "#EF5A5A",
+        "$m_{1}=0.25$": "#C62828",
+        "$m_{1}=0.5$": "#8B0000",
+        "$m_{2}=-0.5$": "#76D7EA",
+        "$m_{2}=-0.25$": "#00ACC1",
+        "$m_{2}=0.25$": "#0077BE",
+        "$m_{2}=0.5$": "#004B87",
+        "$m_{3}=-0.5$": "#A8E063",
+        "$m_{3}=-0.25$": "#66BB6A",
+        "$m_{3}=0.25$": "#2E7D32",
+        "$m_{3}=0.5$": "#145A32"
     }
 
     # Plot of covariance elements
@@ -209,12 +207,12 @@ def plot_moments_method(
         "mean_1": ["$M_{{1}}(t)$", [0, 0], "symlog"],
         "mean_2": ["$M_{{2}}(t)$", [0, 1], "linear"],
         "mean_3": ["$M_{{3}}(t)$", [0, 2], "linear"],
-        "cov_11": ["$d_{{1}}(t)$", [1, 0], "log"],
-        "cov_22": ["$d_{{2}}(t)$", [1, 1], "linear"],
-        "cov_33": ["$d_{{3}}(t)$", [1, 2], "linear"],
-        "cov_12": ["$d_{{4}}(t)$", [2, 0], "symlog"],
-        "cov_13": ["$d_{{5}}(t)$", [2, 1], "symlog"],
-        "cov_23": ["$d_{{6}}(t)$", [2, 2], "linear"]
+        "cov_11": ["$C_{{11}}(t)$", [1, 0], "log"],
+        "cov_22": ["$C_{{22}}(t)$", [1, 1], "linear"],
+        "cov_33": ["$C_{{33}}(t)$", [1, 2], "linear"],
+        "cov_12": ["$C_{{12}}(t)$", [2, 0], "symlog"],
+        "cov_13": ["$C_{{13}}(t)$", [2, 1], "symlog"],
+        "cov_23": ["$C_{{23}}(t)$", [2, 2], "linear"]
     }
 
     axes = []
@@ -226,7 +224,7 @@ def plot_moments_method(
 
         # Plot values
         ax = fig.add_subplot(gs[row, col])
-        label_t = "NTI"
+        label_t = "$\\boldsymbol{m}=0$"
         if "label" in df_moments.columns:
             labels_hoi = df_moments["label"].unique()
             color_t = "black"
@@ -323,291 +321,217 @@ def plot_moments_method(
     plt.tight_layout()
     plt.close()
 
-    return fig, axes
+    # Create figure - Correlation coefficients ------------------------------ #
+    fig_2 = plt.figure(figsize=(width, height // 2))  # Width x Height
+    gs = gridspec.GridSpec(
+        nrows=2,
+        ncols=3,
+        figure=fig,
+        width_ratios=[1, 1, 1],  # ncols
+        height_ratios=[1, 1]  # nrows
+    )
 
+    # Plot of covariance elements
+    dicc_plot_2 = {
+        "rho_12": ["$\\rho_{{12}}(t)$", [0], "linear"],
+        "rho_13": ["$\\rho_{{13}}(t)$", [1], "linear"],
+        "rho_23": ["$\\rho_{{23}}(t)$", [2], "linear"]
+    }
 
-# Plot simulated Probability Density Function (PDF) ----
-def plot_simulated_pdf(
-    df_binned: pd.DataFrame,
-    t: float,
-    width: float = 12,
-    height: float = 28,
-    fontsize_labels: float = 13.5,
-    fontsize_legend: float = 11.5,
-    nx_breaks: int = 10,
-    ny_breaks: int = 10,
-    fancy_legend: bool = False,
-    usetex: bool = False,
-    aspect: np.ndarray = [1, 1, 1]
-):
-    r"""
-    Plot the marginal probability density functions (PDFs) of an instantatenous
-    noisy triplet interaction with or (without) drift vector from the
-    probability density function (PDF):
+    axes_2 = []
+    for m, (label, position, y_scale) in dicc_plot_2.items():
+        col = position[0]
+        mask = (df_moments["parameter"] == m)
+        if df_moments[mask].empty:
+            continue
 
-    .. math::
+        # Plot values
+        ax = fig_2.add_subplot(gs[0, col])
+        label_t = "$\\boldsymbol{m}=0$"
+        if "label" in df_moments.columns:
+            labels_hoi = df_moments["label"].unique()
+            color_t = "black"
+            for l_hoi in labels_hoi:
+                mask_hoi = ((mask) & (df_moments["label"] == l_hoi))
+                subset = df_moments[mask_hoi]
+                t = subset["time"].values
+                y = subset["value"].values
+                yt = subset["value_t"].values
+                label_s = format_m_string(s=l_hoi)
+                ms = marker_for_mlabel(s=l_hoi)
+                title = "({})".format(chr(col + 97))
 
-        \Psi(z_{1}, z_{2}, z_{3}, t) &= \frac{1}{\sqrt{8\pi^{3}D(t)}}
-                                        \exp{-\frac{1}{2}w^{T}C^{-1}w}
+                if label_s in color_map.keys():
+                    c = color_map[label_s]
+                    ax.plot(t, y, label=label_s, marker=ms, c=c, ls="", lw=0.5, ms=7.0)  # noqa: 501
+                else:
+                    ax.plot(t, y, label=label_s, marker=ms, ls="", lw=0.5, ms=7.0)  # noqa: 501
+        else:
+            color_t = "green"
+            subset = df_moments[mask]
+            t = subset["time"].values
+            y = subset["value"].values
+            yt = subset["value_t"].values
+            label_s = "Simulated data"
+            title = "({}) {}".format(chr(col + 97), label)
 
-    where
-
-    .. math::
-
-        w(z)=z-z_{0}-\mu(t-t_{0}) \\
-        f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, \varphi_{1}) \\
-        f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, \varphi_{2}) \\
-        d_{1}(t) &= \sigma_{1}^{2}(t-t_{0}) \\
-        d_{2}(t) &= \int_{t_{0}}^{t}[\sigma_{2}^{2}+f_{2}^{2}(\tau)]d\tau \\
-        d_{3}(t) &= \int_{t_{0}}^{t}[\sigma_{3}^{2}+f_{3}^{2}(\tau)]d\tau \\
-        d_{4}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau \\
-        d_{5}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau \\
-        d_{6}(t) &= \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau \\
-        D_{1}(t) &= d_{2}(t) d_{3}(t) - d_{6}^{2}(t) \\
-        D_{2}(t) &= d_{1}(t) d_{3}(t) - d_{5}^{2}(t) \\
-        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t)
-
-    with $\alpha_{i}\geq0$, $\beta_{i}\geq0$, $\gamma_{i}\geq0$, and
-    $\varphi_{i}=k_{i}\sigma_{1}$, with $k_{i}\in[0,1]$ for all $i\in\{1, 2\}$.
-    Also, $\sigma_{j}\geq0$, for all $j\in\{1, 2, 3\}$, and $D(t)$ is the
-    covariance matrix.
-
-    Parameters:
-    -----------
-    df_binned : pd.DataFrame
-        DataFrame with the midpoints values over each binned group and columns:
-            - time: Time of the simulated data filtered at tau.
-            - z_0: First component of the noisy triplet interaction.
-            - z_1: Second component of the noisy triplet interaction.
-            - z_2: Third component of the noisy triplet interaction.
-            - psi: Normalized frequency (density) of the given combination of
-            z_0, z_1, z_2 in an interval $(z_{j} - dz_{j}, z_{j} + dz_{j})$
-            with $dz_{j}=\frac{range(z_{j})}{2 bins(z_{j})}$, for all
-            $j\in\{0, 1, 2\}$.
-            - psi_t: Theoretical probability density function of the noisy
-            triplet interaction without drift for the given sequence (marginal
-            or joint distribution).
-    t : np.ndarray
-        Time where the PDFs plot was built (current time).
-    width : int
-        Width of final plot (default value 12)
-    height : int
-        Height of final plot (default value 28)
-    fontsize_labels : float
-        Font size in axis labels (default value 13.5)
-    fontsize_legend : float
-        Font size in legend (default value 11.5)
-    nx_breaks : int
-        Number of divisions in x-axis (default value 10)
-    ny_breaks : int
-        Number of divisions in y-axis (default value 10)
-    fancy_legend : bool
-        Fancy legend output (default value False)
-    usetex : bool
-        Use LaTeX for renderized plots (default value False)
-    aspect : np.ndarray
-        Aspect ratio for the contour level curves ((de)increases for x-axis)
-
-    Returns:
-    --------
-    fig
-        Figure of the theoretical temporal evolution of the marginal
-        probability density functions.
-    axes
-        Axes of the theoretical temporal evolution of the marginal probability
-        density functions to add more plots.
-    """
-
-    # Initialize Plot data
-    rcParams.update({
-        "font.family": "serif",
-        "text.usetex": usetex,
-        "pgf.rcfonts": False
-    })
-
-    # Define sequences and resolution
-    df = df_binned[df_binned["time"] == t]
-    fig = plt.figure(figsize=(width, height))
-    gs = gridspec.GridSpec(nrows=3, ncols=3, figure=fig)
-
-    axes = []
-    for seq in df["seq"].unique():
-        subset = df[df["seq"] == seq]
-        z1 = subset["midpoint_0"].values
-        z2 = subset["midpoint_1"].values
-        z3 = subset["midpoint_2"].values
-        psi = subset["psi"].values
-        psi_t = subset["psi_t"].values
-        label = "$\\Psi_{{{}}}(z,t)$".format(seq)
-        label_t = "$\\Psi_{{{}}}^{{(NTI)}}(z,t)$".format(seq)
-
-        if seq in {"1", "2", "3"}:
-            row, col = 0, int(seq) - 1
-            z = {"1": z1, "2": z2, "3": z3}[seq]
-            ax = fig.add_subplot(gs[row, col])
             ax.plot(
-                z,
-                psi,
-                label=label,
+                t,
+                y,
+                label=label_s,
                 color="red",
                 marker="o",
                 ls="",
                 lw=0.5,
-                ms=4.5
+                ms=7.0
             )
-            ax.plot(
-                z,
-                psi_t,
-                label=label_t,
-                color="green",
-                ls="solid",
-                lw=3
-            )
-            ax.set_xlabel("$z_{{{}}}$".format(seq), fontsize=fontsize_labels)
-            ax.set_ylabel(label, fontsize=fontsize_labels)
-            ax.legend(fancybox=fancy_legend, fontsize=fontsize_legend)
-            ax.tick_params(
-                which="major",
-                direction="in",
-                top=True,
-                right=True,
-                labelsize=fontsize_labels,
-                length=12
-            )
-            ax.tick_params(
-                which="minor",
-                direction="in",
-                top=True,
-                right=True,
-                labelsize=fontsize_labels,
-                length=6
-            )
-            ax.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
-            ax.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
-            ax.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
-            ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-            ax.tick_params(axis="x", labelrotation=90)
-            axes.append(ax)
 
-        elif seq in {"12", "13", "23"}:
-            row, col = {"12": (1, 0), "13": (1, 1), "23": (1, 2)}[seq]
-            x = subset["midpoint_{}".format(int(seq[0]) - 1)].values
-            y = subset["midpoint_{}".format(int(seq[1]) - 1)].values
-            psi_grid = psi.reshape(len(np.unique(x)), len(np.unique(y)))
-            psi_grid_t = psi_t.reshape(len(np.unique(x)), len(np.unique(y)))
-            X, Y = np.meshgrid(np.unique(x), np.unique(y), indexing="ij")
+        ax.plot(
+            t,
+            yt,
+            label=label_t,
+            color=color_t,
+            ls="-",
+            lw=2.5
+        )
 
-            # Contour plot with scale_x = aspect[col] * scale_y (Simulated)
-            ax2d = fig.add_subplot(gs[row, col])
-            levels = np.linspace(0, np.max(psi), 20)
-            cmap = cm.get_cmap("Reds")
-            cmap.set_under("black")
-            norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi))
-            ax2d.contourf(X, Y, psi_grid, levels=levels, cmap=cmap, norm=norm)
-            im = ax2d.imshow(
-                psi_grid.T,
-                extent=[X.min(), X.max(), Y.min(), Y.max()],
-                origin="lower",
-                aspect=aspect[col],
-                cmap=cmap,
-                norm=norm
-            )
-            ax2d.set_xlabel(
-                "$z_{{{}}}$".format(seq[0]),
-                fontsize=fontsize_labels
-            )
-            ax2d.set_ylabel(
-                "$z_{{{}}}$".format(seq[1]),
-                fontsize=fontsize_labels
-            )
-            ax2d.tick_params(
-                which="major",
-                direction="out",
-                top=True,
-                right=True,
-                labelsize=fontsize_labels,
-                length=12
-            )
-            ax2d.tick_params(
-                which="minor",
-                direction="out",
-                top=True,
-                right=True,
-                labelsize=fontsize_labels,
-                length=6
-            )
-            ax2d.set_aspect(1 / aspect[col])
-            ax2d.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
-            ax2d.xaxis.set_minor_locator(mtick.MaxNLocator(4 * nx_breaks))
-            ax2d.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
-            ax2d.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-            ax2d.tick_params(axis="x", labelrotation=90)
-            axes.append(ax2d)
+        ax.set_xlabel("$t$", fontsize=fontsize_labels+3)
+        ax.set_ylabel(label, fontsize=fontsize_labels+3)
+        ax.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
 
-            cbar = fig.colorbar(im, ax=ax2d, shrink=0.8)
-            cbar.set_label(label, fontsize=fontsize_labels)
+        if m == "rho_23":
+            ax.legend(
+                fancybox=fancy_legend,
+                shadow=True,
+                fontsize=fontsize_legend
+            )
+        ax.tick_params(
+            which="major",
+            direction="in",
+            top=True,
+            right=True,
+            labelsize=fontsize_labels,
+            length=12
+        )
+        ax.tick_params(
+            which="minor",
+            direction="in",
+            top=True,
+            right=True,
+            labelsize=fontsize_labels,
+            length=6
+        )
+        ax.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
+        ax.xaxis.set_minor_locator(mtick.MaxNLocator(4 * nx_breaks))
+        ax.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
+        ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
+        # ax.tick_params(axis="x", labelrotation=90)
+        if y_scale == "symlog":
+            ax.set_yscale(
+                y_scale,
+                subs=[2, 3, 4, 5, 6, 7, 8, 9],
+                linthresh=1e-3
+            )
+        elif y_scale == "log":
+            ax.set_yscale(
+                y_scale,
+                subs=[2, 3, 4, 5, 6, 7, 8, 9]
+            )
+        # ax.set_ylim(np.nanmin(yt), np.nanmax(yt))
 
-            # Contour plot with scale_x = aspect[col] * scale_y (Theoretical)
-            ax2d = fig.add_subplot(gs[row + 1, col])
-            levels = np.linspace(0, np.max(psi_t), 20)
-            cmap = cm.get_cmap("Greens")
-            cmap.set_under("black")
-            norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi_t))
-            ax2d.contourf(
-                X,
-                Y,
-                psi_grid_t,
-                levels=levels,
-                cmap=cmap,
-                norm=norm
-            )
-            im = ax2d.imshow(
-                psi_grid_t.T,
-                extent=[X.min(), X.max(), Y.min(), Y.max()],
-                origin="lower",
-                aspect=aspect[col],
-                cmap=cmap,
-                norm=norm
-            )
-            ax2d.set_xlabel(
-                "$z_{{{}}}$".format(seq[0]),
-                fontsize=fontsize_labels
-            )
-            ax2d.set_ylabel(
-                "$z_{{{}}}$".format(seq[1]),
-                fontsize=fontsize_labels
-            )
-            ax2d.tick_params(
-                which="major",
-                direction="out",
-                top=True,
-                right=True,
-                labelsize=fontsize_labels,
-                length=12
-            )
-            ax2d.tick_params(
-                which="minor",
-                direction="out",
-                top=True,
-                right=True,
-                labelsize=fontsize_labels,
-                length=6
-            )
-            ax2d.set_aspect(1 / aspect[col])
-            ax2d.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
-            ax2d.xaxis.set_minor_locator(mtick.MaxNLocator(4 * nx_breaks))
-            ax2d.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
-            ax2d.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-            ax2d.tick_params(axis="x", labelrotation=90)
-            axes.append(ax2d)
+        axes_2.append(ax)
 
-            cbar = fig.colorbar(im, ax=ax2d, shrink=0.8)
-            cbar.set_label(label_t, fontsize=fontsize_labels)
+    # Main subplot in the lower half (Sign of the O-information functional)
+    def g_func(rho_12, rho_13, rho_23):
+        s1 = 2 * rho_12 * rho_13 * rho_23
+        s2 = rho_12 * rho_12 * rho_13 * rho_13
+        s3 = rho_12 * rho_12 * rho_23 * rho_23
+        s4 = rho_13 * rho_13 * rho_23 * rho_23
+        s5 = np.power(rho_12 * rho_13 * rho_23, 2)
+        return s1 - s2 - s3 - s4 + s5
+
+    ax_2 = fig_2.add_subplot(gs[1, :])
+    title = "(d) Sign of the O-information functional {}".format(
+        "$g[\\rho_{{12}}, \\rho_{{13}}, \\rho_{{23}}]$"
+    )
+    if "label" in df_moments.columns:
+        labels_hoi = df_moments["label"].unique()
+        color_t = "black"
+        for l_hoi in labels_hoi:
+            mask = (df_moments["label"] == l_hoi)
+            mask_1 = ((mask) & (df_moments["parameter"] == "rho_12"))
+            mask_2 = ((mask) & (df_moments["parameter"] == "rho_13"))
+            mask_3 = ((mask) & (df_moments["parameter"] == "rho_23"))
+
+            df_1 = df_moments[mask_1]
+            df_2 = df_moments[mask_2]
+            df_3 = df_moments[mask_3]
+
+            t = df_1["time"].values
+            y = g_func(
+                rho_12=df_1["value"].values,
+                rho_13=df_2["value"].values,
+                rho_23=df_3["value"].values
+            )
+            yt = g_func(
+                rho_12=df_1["value_t"].values,
+                rho_13=df_2["value_t"].values,
+                rho_23=df_3["value_t"].values
+            )
+
+            label_s = format_m_string(s=l_hoi)
+            ms = marker_for_mlabel(s=l_hoi)
+
+            if label_s in color_map.keys():
+                c = color_map[label_s]
+                ax_2.plot(t, y, label=label_s, marker=ms, c=c, ls="", lw=0.5, ms=7.0)  # noqa: 501
+            else:
+                ax_2.plot(t, y, label=label_s, marker=ms, ls="", lw=0.5, ms=7.0)  # noqa: 501
+
+    ax_2.plot(
+        t,
+        yt,
+        label="$\\boldsymbol{m}=0$",
+        color=color_t,
+        ls="-",
+        lw=2.5
+    )
+    ax_2.axhline(y=0, c="black", ls="--", lw=2)
+
+    ax_2.set_xlabel("$t$", fontsize=fontsize_labels+3)
+    ax_2.set_ylabel(
+        "$g[\\rho_{{12}}, \\rho_{{13}}, \\rho_{{23}}]$",
+        fontsize=fontsize_labels+3
+    )
+    ax_2.set_title("(d)", loc="left", y=1.005, fontsize=fontsize_labels)
+    ax_2.tick_params(
+        which="major",
+        direction="in",
+        top=True,
+        right=True,
+        labelsize=fontsize_labels,
+        length=12
+    )
+    ax_2.tick_params(
+        which="minor",
+        direction="in",
+        top=True,
+        right=True,
+        labelsize=fontsize_labels,
+        length=6
+    )
+    ax_2.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
+    ax_2.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
+    ax_2.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
+    ax_2.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
+    # ax_2.tick_params(axis="x", labelrotation=90)
+    ax_2.set_xlim(np.nanmin(t), np.nanmax(t))
+    axes_2.append(ax_2)
 
     plt.tight_layout()
     plt.close()
 
-    return fig, axes
+    return fig, axes, fig_2, axes_2
 
 
 # Plot simulated O-information for non-drift case ----
@@ -710,18 +634,18 @@ def plot_simulated_oinfo(
         height_ratios=[1]  # nrows
     )
     color_map = {
-        "$m_{1}=-0.6$": "#F9A3A3",
-        "$m_{1}=-0.2$": "#EF5A5A",
-        "$m_{1}=0.2$": "#C62828",
-        "$m_{1}=0.6$": "#8B0000",
-        "$m_{2}=-0.6$": "#76D7EA",
-        "$m_{2}=-0.2$": "#00ACC1",
-        "$m_{2}=0.2$": "#0077BE",
-        "$m_{2}=0.6$": "#004B87",
-        "$m_{3}=-0.6$": "#A8E063",
-        "$m_{3}=-0.2$": "#66BB6A",
-        "$m_{3}=0.2$": "#2E7D32",
-        "$m_{3}=0.6$": "#145A32"
+        "$m_{1}=-0.5$": "#F9A3A3",
+        "$m_{1}=-0.25$": "#EF5A5A",
+        "$m_{1}=0.25$": "#C62828",
+        "$m_{1}=0.5$": "#8B0000",
+        "$m_{2}=-0.5$": "#76D7EA",
+        "$m_{2}=-0.25$": "#00ACC1",
+        "$m_{2}=0.25$": "#0077BE",
+        "$m_{2}=0.5$": "#004B87",
+        "$m_{3}=-0.5$": "#A8E063",
+        "$m_{3}=-0.25$": "#66BB6A",
+        "$m_{3}=0.25$": "#2E7D32",
+        "$m_{3}=0.5$": "#145A32"
     }
 
     # Main subplot in the lower half (right corner)
@@ -739,7 +663,7 @@ def plot_simulated_oinfo(
             y = subset["omega"].values
             yt = subset["omega_t"].values
             label_s = format_m_string(s=l_hoi)
-            label_t = "NTI"
+            label_t = "$\\boldsymbol{m}=0$"
             ms = marker_for_mlabel(s=l_hoi)
 
             if label_s in color_map.keys():
@@ -755,7 +679,7 @@ def plot_simulated_oinfo(
         y = subset["omega"].values
         yt = subset["omega_t"].values
         label_s = "Simulated data"
-        label_t = "NTI"
+        label_t = "$\\boldsymbol{m}=0$"
 
         ax_1.plot(
             t,
@@ -777,7 +701,7 @@ def plot_simulated_oinfo(
         lw=3
     )
 
-    ax_1.axhline(y=0, c="black", ls="-", lw=3)
+    ax_1.axhline(y=0, c="black", ls="--", lw=3)
     ax_1.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
     ax_1.set_ylabel("$\\Omega(t)$", fontsize=fontsize_labels)
     ax_1.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
@@ -812,370 +736,3 @@ def plot_simulated_oinfo(
     plt.close()
 
     return fig, ax_1
-
-
-# Animate simulated Probability Density Function (PDF) ----
-def animate_simulated_pdf(
-    df_binned: pd.DataFrame,
-    width: float = 12,
-    height: float = 28,
-    fontsize_labels: float = 13.5,
-    fontsize_legend: float = 11.5,
-    nx_breaks: int = 10,
-    ny_breaks: int = 10,
-    fancy_legend: bool = False,
-    usetex: bool = False,
-    aspect: np.ndarray = [1, 1, 1],
-    interval: int = 500,
-    fps: float = 1,
-    output_path: str = "../output_files",
-    output_name: str = "tm_proof"
-):
-    r"""
-    Animate the marginal probability density functions (PDFs) of an
-    instantatenous noisy triplet interaction with or (without) drift vector
-    from the probability density function (PDF):
-
-    .. math::
-
-        \Psi(z_{1}, z_{2}, z_{3}, t) &= \frac{1}{\sqrt{8\pi^{3}D(t)}}
-                                        \exp{-\frac{1}{2}w^{T}C^{-1}w}
-
-    where
-
-    .. math::
-
-        w(z)=z-z_{0}-\mu(t-t_{0}) \\
-        f_{2}(t) &= \Phi(t, \alpha_{1}, \beta_{1}, \gamma_{1}, \varphi_{1}) \\
-        f_{3}(t) &= \Phi(t, \alpha_{2}, \beta_{2}, \gamma_{2}, \varphi_{2}) \\
-        d_{1}(t) &= \sigma_{1}^{2}(t-t_{0}) \\
-        d_{2}(t) &= \int_{t_{0}}^{t}[\sigma_{2}^{2}+f_{2}^{2}(\tau)]d\tau \\
-        d_{3}(t) &= \int_{t_{0}}^{t}[\sigma_{3}^{2}+f_{3}^{2}(\tau)]d\tau \\
-        d_{4}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau \\
-        d_{5}(t) &= \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau \\
-        d_{6}(t) &= \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau \\
-        D_{1}(t) &= d_{2}(t) d_{3}(t) - d_{6}^{2}(t) \\
-        D_{2}(t) &= d_{1}(t) d_{3}(t) - d_{5}^{2}(t) \\
-        D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t)
-
-    with $\alpha_{i}\geq0$, $\beta_{i}\geq0$, $\gamma_{i}\geq0$, and
-    $\varphi_{i}=k_{i}\sigma_{1}$, with $k_{i}\in[0,1]$ for all $i\in\{1, 2\}$.
-    Also, $\sigma_{j}\geq0$, for all $j\in\{1, 2, 3\}$, and $D(t)$ is the
-    covariance matrix.
-
-    Parameters:
-    -----------
-    df_binned : pd.DataFrame
-        DataFrame with the midpoints values over each binned group and columns:
-            - time: Time of the simulated data filtered at tau.
-            - z_0: First component of the noisy triplet interaction.
-            - z_1: Second component of the noisy triplet interaction.
-            - z_2: Third component of the noisy triplet interaction.
-            - psi: Normalized frequency (density) of the given combination of
-            z_0, z_1, z_2 in an interval $(z_{j} - dz_{j}, z_{j} + dz_{j})$
-            with $dz_{j}=\frac{range(z_{j})}{2 bins(z_{j})}$, for all
-            $j\in\{0, 1, 2\}$.
-            - psi_t: Theoretical probability density function of the noisy
-            triplet interaction without drift for the given sequence (marginal
-            or joint distribution).
-    width : int
-        Width of final plot (default value 12)
-    height : int
-        Height of final plot (default value 28)
-    fontsize_labels : float
-        Font size in axis labels (default value 13.5)
-    fontsize_legend : float
-        Font size in legend (default value 11.5)
-    nx_breaks : int
-        Number of divisions in x-axis (default value 10)
-    ny_breaks : int
-        Number of divisions in y-axis (default value 10)
-    fancy_legend : bool
-        Fancy legend output (default value False)
-    usetex : bool
-        Use LaTeX for renderized plots (default value False)
-    aspect : np.ndarray
-        Aspect ratio for the contour level curves ((de)increases for x-axis)
-    interval : int
-        Movie time between frames measured in milliseconds (ms). Defualt
-        value is 500
-    fps : float
-        Movie frame rate (per second). If not set, the frame rate from the
-        animation's frame interval. Default value is 1 (1 frame per second)
-    output_path : string
-        Local path for outputs. Default value is "../output_files"
-    output_name : string
-        Name of the output animation. Default value is "tm_proof"
-
-    Returns:
-    --------
-    None
-    """
-    # Extract times and define plot
-    times = sorted(df_binned["time"].unique())
-
-    # Initialize Plot data
-    rcParams.update({
-        "font.family": "serif",
-        "text.usetex": usetex,
-        "pgf.rcfonts": False
-    })
-
-    def fig_to_array(fig):
-        canvas = FigureCanvas(fig)
-        canvas.draw()
-        img = np.frombuffer(canvas.tostring_rgb(), dtype=np.uint8)
-        img = img.reshape(fig.canvas.get_width_height()[::-1] + (3,))
-        plt.close(fig)  # Close to avoid displaying static figures
-        return img
-
-    frames = []
-    for t in times:
-        # Define sequences and resolution
-        df = df_binned[df_binned["time"] == t]
-        fig = plt.figure(figsize=(width, height))
-        gs = gridspec.GridSpec(nrows=3, ncols=3, figure=fig)
-
-        for seq in df["seq"].unique():
-            subset = df[df["seq"] == seq]
-            z1 = subset["midpoint_0"].values
-            z2 = subset["midpoint_1"].values
-            z3 = subset["midpoint_2"].values
-            z1l = np.min(z1)
-            z2l = np.min(z2)
-            z3l = np.min(z3)
-            z1u = np.max(z1)
-            z2u = np.max(z2)
-            z3u = np.max(z3)
-
-            psi = subset["psi"].values
-            psi_t = subset["psi_t"].values
-            label = "$\\Psi_{{{}}}(z,t)$".format(seq)
-            label_t = "$\\Psi_{{{}}}^{{(NTI)}}(z,t)$".format(seq)
-
-            if seq in {"1", "2", "3"}:
-                row, col = 0, int(seq) - 1
-                z = {"1": z1, "2": z2, "3": z3}[seq]
-                zl = {"1": z1l, "2": z2l, "3": z3l}[seq]
-                zu = {"1": z1u, "2": z2u, "3": z3u}[seq]
-                ax = fig.add_subplot(gs[row, col])
-                ax.plot(
-                    z,
-                    psi,
-                    label=label,
-                    color="red",
-                    marker="o",
-                    ls="",
-                    lw=0.5,
-                    ms=4.5
-                )
-                ax.plot(
-                    z,
-                    psi_t,
-                    label=label_t,
-                    color="green",
-                    ls="solid",
-                    lw=3
-                )
-                ax.set_xlabel(
-                    "$z_{{{}}}$".format(seq),
-                    fontsize=fontsize_labels
-                )
-                ax.set_ylabel(label, fontsize=fontsize_labels)
-                ax.legend(fancybox=fancy_legend, fontsize=fontsize_legend)
-                ax.tick_params(
-                    which="major",
-                    direction="in",
-                    top=True,
-                    right=True,
-                    labelsize=fontsize_labels,
-                    length=12
-                )
-                ax.tick_params(
-                    which="minor",
-                    direction="in",
-                    top=True,
-                    right=True,
-                    labelsize=fontsize_labels,
-                    length=6
-                )
-                ax.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
-                ax.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
-                ax.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
-                ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-                ax.tick_params(axis="x", labelrotation=90)
-                ax.set_xlim([zl, zu])
-
-            elif seq in {"12", "13", "23"}:
-                row, col = {"12": (1, 0), "13": (1, 1), "23": (1, 2)}[seq]
-                x = subset["midpoint_{}".format(int(seq[0]) - 1)].values
-                y = subset["midpoint_{}".format(int(seq[1]) - 1)].values
-                xl = {"1": z1l, "2": z2l, "3": z3l}[seq[0]]
-                xu = {"1": z1u, "2": z2u, "3": z3u}[seq[0]]
-                yl = {"1": z1l, "2": z2l, "3": z3l}[seq[1]]
-                yu = {"1": z1u, "2": z2u, "3": z3u}[seq[1]]
-                psi_grid = psi.reshape(
-                    len(np.unique(x)),
-                    len(np.unique(y))
-                )
-                psi_grid_t = psi_t.reshape(
-                    len(np.unique(x)),
-                    len(np.unique(y))
-                )
-                X, Y = np.meshgrid(np.unique(x), np.unique(y), indexing="ij")
-
-                # Contour plot with scale_x = aspect[col]*scale_y (Simulated)
-                ax2d = fig.add_subplot(gs[row, col])
-                levels = np.linspace(0, np.max(psi), 20)
-                cmap = cm.get_cmap("Reds")
-                cmap.set_under("black")
-                norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi))
-                ax2d.contourf(
-                    X,
-                    Y,
-                    psi_grid,
-                    levels=levels,
-                    cmap=cmap,
-                    norm=norm
-                )
-                im = ax2d.imshow(
-                    psi_grid.T,
-                    extent=[X.min(), X.max(), Y.min(), Y.max()],
-                    origin="lower",
-                    aspect=aspect[col],
-                    cmap=cmap,
-                    norm=norm
-                )
-                ax2d.set_xlabel(
-                    "$z_{{{}}}$".format(seq[0]),
-                    fontsize=fontsize_labels
-                )
-                ax2d.set_ylabel(
-                    "$z_{{{}}}$".format(seq[1]),
-                    fontsize=fontsize_labels
-                )
-                ax2d.tick_params(
-                    which="major",
-                    direction="out",
-                    top=True,
-                    right=True,
-                    labelsize=fontsize_labels,
-                    length=12
-                )
-                ax2d.tick_params(
-                    which="minor",
-                    direction="out",
-                    top=True,
-                    right=True,
-                    labelsize=fontsize_labels,
-                    length=6
-                )
-                ax2d.set_aspect(1 / aspect[col])
-                ax2d.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
-                ax2d.xaxis.set_minor_locator(mtick.MaxNLocator(4 * nx_breaks))
-                ax2d.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
-                ax2d.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-                ax2d.tick_params(axis="x", labelrotation=90)
-                ax2d.set_xlim([xl, xu])
-                ax2d.set_ylim([yl, yu])
-
-                cbar = fig.colorbar(im, ax=ax2d, shrink=0.8)
-                cbar.set_label(label, fontsize=fontsize_labels)
-
-                # Contour plot with scale_x = aspect[col]*scale_y (Theoretical)
-                ax2d = fig.add_subplot(gs[row + 1, col])
-                levels = np.linspace(0, np.max(psi_t), 20)
-                cmap = cm.get_cmap("Greens")
-                cmap.set_under("black")
-                norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi_t))
-                ax2d.contourf(
-                    X,
-                    Y,
-                    psi_grid_t,
-                    levels=levels,
-                    cmap=cmap,
-                    norm=norm
-                )
-                im = ax2d.imshow(
-                    psi_grid_t.T,
-                    extent=[X.min(), X.max(), Y.min(), Y.max()],
-                    origin="lower",
-                    aspect=aspect[col],
-                    cmap=cmap,
-                    norm=norm
-                )
-                ax2d.set_xlabel(
-                    "$z_{{{}}}$".format(seq[0]),
-                    fontsize=fontsize_labels
-                )
-                ax2d.set_ylabel(
-                    "$z_{{{}}}$".format(seq[1]),
-                    fontsize=fontsize_labels
-                )
-                ax2d.tick_params(
-                    which="major",
-                    direction="out",
-                    top=True,
-                    right=True,
-                    labelsize=fontsize_labels,
-                    length=12
-                )
-                ax2d.tick_params(
-                    which="minor",
-                    direction="out",
-                    top=True,
-                    right=True,
-                    labelsize=fontsize_labels,
-                    length=6
-                )
-                ax2d.set_aspect(1 / aspect[col])
-                ax2d.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
-                ax2d.xaxis.set_minor_locator(mtick.MaxNLocator(4 * nx_breaks))
-                ax2d.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
-                ax2d.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-                ax2d.tick_params(axis="x", labelrotation=90)
-                ax2d.set_xlim([xl, xu])
-                ax2d.set_ylim([yl, yu])
-
-                cbar = fig.colorbar(im, ax=ax2d, shrink=0.8)
-                cbar.set_label(label_t, fontsize=fontsize_labels)
-
-        topmargin = 0.96
-        plt.tight_layout()
-        plt.subplots_adjust(top=topmargin)
-        plt.close()
-
-        # Superior title
-        fig.suptitle(
-            "PDF at time: {}".format(t),
-            fontsize=fontsize_labels + 6,
-            y=0.5*(1 + topmargin)
-        )
-        frames.append(fig)
-    images = [fig_to_array(fig) for fig in frames]
-
-    # Create animation from image list
-    fig, ax = plt.subplots(figsize=(width, height))
-    im = ax.imshow(images[0])
-    ax.axis("off")
-
-    def update_plot(frame_idx):
-        im.set_data(images[frame_idx])
-        return [im]
-
-    ani = animation.FuncAnimation(
-        fig,
-        update_plot,
-        frames=len(images),
-        interval=interval,
-        blit=True
-    )  # Interval in ms
-    plt.show()
-
-    ani.save(
-        "{}/{}.mp4".format(output_path, output_name),
-        writer="ffmpeg",
-        fps=fps
-    )
-
-    return 0

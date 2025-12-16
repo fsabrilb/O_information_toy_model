@@ -8,7 +8,7 @@ This framework can serve both as a pedagogical tool and as a sandbox for testing
 
 ## Introduction
 
-The O-information toy model or _the noisy triplet interaction_ is based on a set of coupled stochastic differential equations (_SDEs_) given by:
+The O-information toy model is based on a set of coupled stochastic differential equations (_SDEs_) given by:
 
 \begin{align}
     dz_{1}(t) &= \mu_{1}(t)dt + \sigma_{1}dW_{1}(t) + m(z_{1}, z_{2}, z_{3})dt, \\
@@ -42,9 +42,9 @@ It is important to highlight that $\boldsymbol{z}_{0}=(z_{01}, z_{02}, z_{03})$ 
 
 \begin{equation}
     D(t)=\left(\begin{array}{ccc}
-        d_{1}(t) & d_{4}(t) & d_{5}(t) \\
-        d_{4}(t) & d_{2}(t) & d_{6}(t) \\
-        d_{5}(t) & d_{6}(t) & d_{3}(t)
+        C_{11}(t) & C_{12}(t) & C_{13}(t) \\
+        C_{12}(t) & C_{22}(t) & C_{23}(t) \\
+        C_{13}(t) & C_{23}(t) & C_{33}(t)
     \end{array}\right)=\left(\begin{array}{ccc}
         \sigma_{1}^{2}(t-t_{0}) & \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau & \int_{t_{0}}^{t}\sigma_{1}f_{3}(\tau)d\tau \\
         \int_{t_{0}}^{t}\sigma_{1}f_{2}(\tau)d\tau & \int_{t_{0}}^{t}(\sigma_{2}^{2}+f_{2}^{2}(\tau))d\tau & \int_{t_{0}}^{t}f_{2}(\tau)f_{3}(\tau)d\tau \\
@@ -55,9 +55,9 @@ It is important to highlight that $\boldsymbol{z}_{0}=(z_{01}, z_{02}, z_{03})$ 
 while $D_{1}(t)$, $D_{2}(t)$, and $D_{3}(t)$ are the principal minors given as
 
 \begin{align}
-    D_{1}(t) &= d_{2}(t) d_{3}(t) - d_{6}^{2}(t), \tag{12} \\
-    D_{2}(t) &= d_{1}(t) d_{3}(t) - d_{5}^{2}(t), \tag{13} \\
-    D_{3}(t) &= d_{1}(t) d_{2}(t) - d_{4}^{2}(t). \tag{14}
+    D_{1}(t) &= C_{11}(t) C_{22}(t) - C_{12}^{2}(t), \tag{12} \\
+    D_{2}(t) &= C_{11}(t) C_{33}(t) - C_{13}^{2}(t), \tag{13} \\
+    D_{3}(t) &= C_{22}(t) C_{33}(t) - C_{23}^{2}(t). \tag{14}
 \end{align}
 
 ## File structure
@@ -73,6 +73,7 @@ The structure of the data repository consists of:
     *   **plot_simulated:** Module designed for the plotting of temporal evolution of moments method and O-information. Additionally, make an animation for the marginal distribution fittings.
     *   **plot_theoretical_model:** Module designed for the plotting of theoretical temporal evolution of the marginal probability density functions.
     *   **run_simulation:** Module designed for the parallel running of the simulations.
+    *   **summarize_drift_evolution:** Module designed for the summarize of the different O-information curves when the deterministic HoI (drift vector) is turned on.
 
 *   ***Logs (optional):*** It corresponds to an optional folder in which different log files are generated to know what is failing in any of the parallelized functions in the different modules of the data repository if any of these files suddenly stops working.
 
@@ -102,7 +103,10 @@ To estimate the O-information evolution: ```compare_oinfo.ipynb```
 
 ### Temporal evolution with drift
 
-To estimate the temporal evolution of the model when the drift vector is introduced: ```drift_evolution_m1.ipynb``` (single interactions), ```drift_evolution_m2.ipynb``` (pairwise interactions), ```drift_evolution_m3.ipynb``` (triplet interaction) _-into development-_.
+To estimate the temporal evolution of the model when the drift vector is introduced:
+* ```generate_drift_evolution_data.ipynb```: Generate simulated data for different combinations of m's.
+* ```generate_drift_evolution_moments_data.ipynb```: Generate the moments and O-information data from the simulated data.
+* ```deterministic_hoi_evolution.ipynb```: Plot the different curves of O-information for the deterministic HoI (drift vector).
 
 ## Code/Software
 

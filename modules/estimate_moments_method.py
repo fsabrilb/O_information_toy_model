@@ -104,23 +104,37 @@ def compute_moments_at_tau(
     ])
     # Moments selection - Labels
     param_cov = ["cov_11", "cov_22", "cov_33", "cov_12", "cov_13", "cov_23"]
-    param_labels = ["mean_1", "mean_2", "mean_3"] + param_cov
+    param_corr = ["rho_12", "rho_13", "rho_23"]
+    param_labels = ["mean_1", "mean_2", "mean_3"] + param_cov + param_corr
 
     # Estimation of moments around the origin (simulated data)
     mu = np.mean(data, axis=1)
     cov_ = np.cov(data)
+    psi_moments_0 = [
+        mu[0], mu[1], mu[2],
+        cov_[0][0],  # dn0
+        cov_[1][1],  # dn1
+        cov_[2][2],  # dn2
+        cov_[0][1],  # dn3
+        cov_[0][2],  # dn4
+        cov_[1][2]  # dn5
+    ]
+
     psi_moments = [
         mu[0], mu[1], mu[2],
-        cov_[0][0],
-        cov_[1][1],
-        cov_[2][2],
-        cov_[0][1],
-        cov_[0][2],
-        cov_[1][2]
+        cov_[0][0],  # dn0
+        cov_[1][1],  # dn1
+        cov_[2][2],  # dn2
+        cov_[0][1],  # dn3
+        cov_[0][2],  # dn4
+        cov_[1][2],  # dn5
+        cov_[0][1] / np.sqrt(cov_[0][0] * cov_[1][1]),
+        cov_[0][2] / np.sqrt(cov_[0][0] * cov_[2][2]),
+        cov_[1][2] / np.sqrt(cov_[1][1] * cov_[2][2])
     ]
 
     # Estimation of moments around the origin (theoretical approach)
-    psi_t_moments = [
+    psi_t_moments_0 = [
         mut[0], mut[1], mut[2],
         dn[0],
         dn[1],
@@ -130,9 +144,22 @@ def compute_moments_at_tau(
         dn[5]
     ]
 
+    psi_t_moments = [
+        mut[0], mut[1], mut[2],
+        dn[0],
+        dn[1],
+        dn[2],
+        dn[3],
+        dn[4],
+        dn[5],
+        dn[3] / np.sqrt(dn[0] * dn[1]),
+        dn[4] / np.sqrt(dn[0] * dn[2]),
+        dn[5] / np.sqrt(dn[1] * dn[2])
+    ]
+
     # Get whole error (euclidean approach and independent moments)
-    norm_value = np.power(np.sum(np.power(psi_moments, p)), 1 / p)
-    norm_value_t = np.power(np.sum(np.power(psi_t_moments, p)), 1 / p)
+    norm_value = np.power(np.sum(np.power(psi_moments_0, p)), 1 / p)
+    norm_value_t = np.power(np.sum(np.power(psi_t_moments_0, p)), 1 / p)
 
     # Generate final data
     df_ = pd.DataFrame({
@@ -146,6 +173,10 @@ def compute_moments_at_tau(
 
     # Percentage errors (value and norm)
     df_["value_mae"] = np.abs(df_["value_t"] - df_["value"])
+    df_["value_mae"] = df_["value_mae"].mask(
+        cond=(df_["parameter"].isin(["rho_12", "rho_13", "rho_23"])),
+        other=0
+    )
     df_["value_error"] = 100 * df_["value_mae"] / df_["value_t"]
 
     df_["norm_mae"] = np.abs(df_["norm_value_t"] - df_["norm_value"])
