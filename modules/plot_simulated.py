@@ -173,8 +173,8 @@ def plot_moments_method(
             lw=3
         )
 
-        ax.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
-        ax.set_ylabel(label, fontsize=fontsize_labels)
+        ax.set_xlabel("$t$", fontsize=fontsize_labels+3)
+        ax.set_ylabel(label, fontsize=fontsize_labels+3)
         ax.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
         ax.legend(
             fancybox=fancy_legend,
@@ -201,7 +201,7 @@ def plot_moments_method(
         ax.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
         ax.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
         ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-        ax.tick_params(axis="x", labelrotation=90)
+        # ax.tick_params(axis="x", labelrotation=90)
 
         axes.append(ax)
 
@@ -245,10 +245,10 @@ def plot_moments_method(
         length=6
     )
     ax_1.xaxis.set_major_locator(mtick.MaxNLocator(nx_breaks))
-    ax_1.xaxis.set_minor_locator(mtick.MaxNLocator(4 * nx_breaks))
+    ax_1.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
     ax_1.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
     ax_1.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-    ax_1.tick_params(axis="x", labelrotation=90)
+    # ax_1.tick_params(axis="x", labelrotation=90)
     axes.append(ax_1)
 
     plt.tight_layout()
@@ -308,9 +308,9 @@ def plot_moments_method(
             lw=3
         )
 
-        ax.set_xlabel("Time $(t)$", fontsize=fontsize_labels)
-        ax.set_ylabel(label, fontsize=fontsize_labels)
-        ax.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
+        ax.set_xlabel("$t$", fontsize=fontsize_labels+3)
+        ax.set_ylabel(label, fontsize=fontsize_labels+3)
+        ax.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels+3)
         ax.legend(
             fancybox=fancy_legend,
             shadow=True,
@@ -336,7 +336,7 @@ def plot_moments_method(
         ax.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
         ax.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
         ax.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-        ax.tick_params(axis="x", labelrotation=90)
+        # ax.tick_params(axis="x", labelrotation=90)
 
         axes_2.append(ax)
 
@@ -393,7 +393,7 @@ def plot_moments_method(
         "$g[\\rho_{{12}}, \\rho_{{13}}, \\rho_{{23}}]$",
         fontsize=fontsize_labels+3
     )
-    ax_2.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
+    ax_2.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels+3)
     ax_2.legend(
         fancybox=fancy_legend,
         shadow=True,
@@ -419,7 +419,7 @@ def plot_moments_method(
     ax_2.xaxis.set_minor_locator(mtick.MaxNLocator(5 * nx_breaks))
     ax_2.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
     ax_2.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
-    ax_2.tick_params(axis="x", labelrotation=90)
+    # ax_2.tick_params(axis="x", labelrotation=90)
     axes_2.append(ax_2)
 
     plt.tight_layout()

@@ -449,15 +449,15 @@ def plot_correlation_space(
             lw=1
         )
 
-        # Confidence interval - 50%
-        ax[2].fill_between(
-            t,
-            o2,
-            o3,
-            label="CI - $50\\%$",
-            color="#004B87",
-            alpha=0.22
-        )
+        # # Confidence interval - 50%
+        # ax[2].fill_between(
+        #     t,
+        #     o2,
+        #     o3,
+        #     label="CI - $50\\%$",
+        #     color="#004B87",
+        #     alpha=0.22
+        # )
 
         # Confidence interval - 95%
         ax[2].fill_between(
@@ -490,7 +490,7 @@ def plot_correlation_space(
             )
 
     title = "({}) O-information $\\Omega(t)$".format(chr(97 + 2))
-    ax[2].set_xlabel("Time $(t)$", fontsize=fontsize_labels)
+    ax[2].set_xlabel("$t$", fontsize=fontsize_labels)
     ax[2].set_ylabel("$\\Omega(t)$", fontsize=fontsize_labels+3)
     ax[2].set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)
     ax[2].legend(
@@ -513,7 +513,7 @@ def plot_correlation_space(
             ax_.yaxis.set_major_locator(mtick.MaxNLocator(ny_breaks))
             ax_.yaxis.set_minor_locator(mtick.MaxNLocator(5 * ny_breaks))
 
-        ax_.tick_params(axis="x", labelrotation=90)
+        # ax_.tick_params(axis="x", labelrotation=90)
         ax_.tick_params(
             which="major",
             direction="in",
@@ -812,7 +812,7 @@ def plot_simulated_oinfo(
     df_plot = df_oinfo[mask]
     labels_hoi = df_plot["label"].unique()
     color_t = "black"  # Solely-coupled-environment triplet (SCET)
-    label_t = "$\\boldsymbol{m}=0$"
+    label_t = "$m \\! \\left( \\boldsymbol{z} \\right) \\! = \\! 0$"
     for l_hoi in labels_hoi:
         mask_hoi = (df_plot["label"] == l_hoi)
         subset = df_plot[mask_hoi]
@@ -1057,7 +1057,7 @@ def plot_simulated_oinfo_noise(
     #     mf.define_sci_notation_latex(number=mae, significant_figures=2)
     # )
 
-    scale = 10000
+    scale = 1000
     ax = fig.add_subplot(gs[0, 0])
     ax.plot(
         df_oinfo["time"],
@@ -1081,7 +1081,7 @@ def plot_simulated_oinfo_noise(
     ax.axhline(y=0, c="black", ls="--", lw=1)  # Synergy-Redundant
     ax.set_xlabel("$t$", fontsize=fontsize_labels+3)
     ax.set_ylabel(
-        "$\\Omega(t) \\; [\\times 10^{{-4}}]$",
+        "$\\Omega(t) \\; [\\times 10^{{-3}}]$",
         fontsize=fontsize_labels+3
     )
     # ax.set_title(title, loc="left", y=1.005, fontsize=fontsize_labels)

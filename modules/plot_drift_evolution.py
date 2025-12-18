@@ -55,7 +55,7 @@ def format_m_string(s: str, tol: float = 1e-12) -> str:
             formatted_terms.append(f"m_{{{i}}}={v}")
 
     if not formatted_terms:
-        return "$\\boldsymbol{m}=0$"  # fallback if all are zero
+        return "$m \\! \\left( \\boldsymbol{z} \\right) \\! = \\! 0$"
 
     label = "$" + "\\; ".join(formatted_terms) + "$"
     return label
@@ -224,7 +224,7 @@ def plot_moments_method(
 
         # Plot values
         ax = fig.add_subplot(gs[row, col])
-        label_t = "$\\boldsymbol{m}=0$"
+        label_t = "$m \\! \\left( \\boldsymbol{z} \\right) \\! = \\! 0$"
         if "label" in df_moments.columns:
             labels_hoi = df_moments["label"].unique()
             color_t = "black"
@@ -347,7 +347,7 @@ def plot_moments_method(
 
         # Plot values
         ax = fig_2.add_subplot(gs[0, col])
-        label_t = "$\\boldsymbol{m}=0$"
+        label_t = "$m \\! \\left( \\boldsymbol{z} \\right) \\! = \\! 0$"
         if "label" in df_moments.columns:
             labels_hoi = df_moments["label"].unique()
             color_t = "black"
@@ -491,7 +491,7 @@ def plot_moments_method(
     ax_2.plot(
         t,
         yt,
-        label="$\\boldsymbol{m}=0$",
+        label="$m \\! \\left( \\boldsymbol{z} \\right) \\! = \\! 0$",
         color=color_t,
         ls="-",
         lw=2.5
@@ -663,7 +663,7 @@ def plot_simulated_oinfo(
             y = subset["omega"].values
             yt = subset["omega_t"].values
             label_s = format_m_string(s=l_hoi)
-            label_t = "$\\boldsymbol{m}=0$"
+            label_t = "$m \\! \\left( \\boldsymbol{z} \\right) \\! = \\! 0$"
             ms = marker_for_mlabel(s=l_hoi)
 
             if label_s in color_map.keys():
@@ -679,7 +679,7 @@ def plot_simulated_oinfo(
         y = subset["omega"].values
         yt = subset["omega_t"].values
         label_s = "Simulated data"
-        label_t = "$\\boldsymbol{m}=0$"
+        label_t = "$m \\! \\left( \\boldsymbol{z} \\right) \\! = \\! 0$"
 
         ax_1.plot(
             t,
