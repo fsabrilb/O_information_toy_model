@@ -19,17 +19,20 @@ The code integrates
 
 $$
 \begin{aligned}
-dz_1 &= \mu_1\,dt + \sigma_1\,dW_1 + m(\boldsymbol{z})\,dt,\\
-dz_2 &= \mu_2\,dt + \sigma_2\,dW_2 + f_2(t)\,dW_1,\\
-dz_3 &= \mu_3\,dt + \sigma_3\,dW_3 + f_3(t)\,dW_1,
+dz_1 &= \mu_1 dt + \sigma_1 dW_1 + m(\boldsymbol{z}) dt \\
+dz_2 &= \mu_2 dt + \sigma_2 dW_2 + f_2(t) dW_1 \\
+dz_3 &= \mu_3 dt + \sigma_3 dW_3 + f_3(t) dW_1
 \end{aligned}
 $$
 
 where $W_1, W_2, W_3$ are independent Wiener processes, $W_1$ plays the role of the shared environment,
 
 $$
-f_{2}(t) = k_1\sigma_1\, t^{a_1} e^{-b_1 t}\ln^{c_1}(t+1), \qquad
-f_{3}(t) = k_2\sigma_1\, t^{a_2} e^{-b_2 t}\ln^{c_2}(t+1),
+f_{2}(t) = k_1\sigma_1 t^{a_1} e^{-b_1 t}\ln^{c_1}(t+1)
+$$
+
+$$
+f_{3}(t) = k_2\sigma_1 t^{a_2} e^{-b_2 t}\ln^{c_2}(t+1)
 $$
 
 and $m(\boldsymbol{z}) = m_1(z_1+z_2+z_3) + m_2(z_1z_2+z_1z_3+z_2z_3) + m_3 z_1z_2z_3$.
