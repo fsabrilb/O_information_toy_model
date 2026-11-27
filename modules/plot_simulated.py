@@ -16,7 +16,7 @@ import matplotlib.gridspec as gridspec  # type: ignore
 import matplotlib.animation as animation  # type: ignore
 
 
-from matplotlib import cm  # type: ignore
+from matplotlib import cm, colormaps  # type: ignore
 from matplotlib import rcParams  # type: ignore
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas  # type: ignore # noqa: 501
 # plt.rcParams['animation.ffmpeg_path'] = r"C:\ffmpeg\bin\ffmpeg.exe"
@@ -638,7 +638,7 @@ def plot_simulated_pdf(
             # Contour plot with scale_x = aspect[col] * scale_y (Simulated)
             ax2d = fig.add_subplot(gs[row + 1, col])
             levels = np.linspace(0, np.max(psi), 20)
-            cmap = cm.get_cmap("Reds")
+            cmap = colormaps["Reds"]
             cmap.set_under("black")
             norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi))
             ax2d.contourf(X, Y, psi_grid, levels=levels, cmap=cmap, norm=norm)
@@ -688,7 +688,7 @@ def plot_simulated_pdf(
             # Contour plot with scale_x = aspect[col] * scale_y (Theoretical)
             ax2d = fig.add_subplot(gs[row + 2, col])
             levels = np.linspace(0, np.max(psi_t), 20)
-            cmap = cm.get_cmap("Greens")
+            cmap = colormaps["Greens"]
             cmap.set_under("black")
             norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi_t))
             ax2d.contourf(
@@ -1165,7 +1165,7 @@ def animate_simulated_pdf(
                 # Contour plot with scale_x = aspect[col]*scale_y (Simulated)
                 ax2d = fig.add_subplot(gs[row + 1, col])
                 levels = np.linspace(0, np.max(psi), 20)
-                cmap = cm.get_cmap("Reds")
+                cmap = colormaps["Reds"]
                 cmap.set_under("black")
                 norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi))
                 ax2d.contourf(
@@ -1223,7 +1223,7 @@ def animate_simulated_pdf(
                 # Contour plot with scale_x = aspect[col]*scale_y (Theoretical)
                 ax2d = fig.add_subplot(gs[row + 2, col])
                 levels = np.linspace(0, np.max(psi_t), 20)
-                cmap = cm.get_cmap("Greens")
+                cmap = colormaps["Greens"]
                 cmap.set_under("black")
                 norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi_t))
                 ax2d.contourf(

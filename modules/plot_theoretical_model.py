@@ -14,7 +14,7 @@ import matplotlib.ticker as mtick  # type: ignore
 import get_theoretical_model as gtm  # type: ignore
 import matplotlib.gridspec as gridspec  # type: ignore
 
-from matplotlib import cm  # type: ignore
+from matplotlib import cm, colormaps  # type: ignore
 from matplotlib import rcParams  # type: ignore
 
 # Global options ----
@@ -510,7 +510,7 @@ def plot_theoretical_pdf(
             # Contour plot with scale_x = aspect[col] * scale_y
             ax2d = fig.add_subplot(gs[row + 1, col])
             levels = np.linspace(0, np.max(psi), 20)
-            cmap = cm.get_cmap("hot")
+            cmap = colormaps["hot"]
             cmap.set_under("black")
             norm = cm.colors.Normalize(vmin=0, vmax=np.max(psi))
             ax2d.contourf(X, Y, psi_grid, levels=levels, cmap=cmap, norm=norm)

@@ -1,0 +1,10 @@
+# Conda environment with the versions used to produce the figures of the paper.
+# Create it with:  conda env create -f environment.yml
+name: toy_model
+channels:
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - -r requirements.txt

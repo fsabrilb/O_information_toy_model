@@ -16,7 +16,7 @@ import matplotlib.ticker as mtick  # type: ignore
 import matplotlib.gridspec as gridspec  # type: ignore
 
 
-from matplotlib import cm, colors  # type: ignore
+from matplotlib import cm, colormaps, colors  # type: ignore
 from matplotlib import rcParams  # type: ignore
 from matplotlib.colors import Normalize  # type: ignore # noqa: 501
 
@@ -277,8 +277,8 @@ def plot_correlation_space(
         return 1 + 2 * s1 - s2 - s3 - s4
 
     # Negatives/zeros, and positives regions
-    negative_cmap = cm.get_cmap("OrRd_r")
-    positive_cmap = cm.get_cmap("YlGn")
+    negative_cmap = colormaps["OrRd_r"]
+    positive_cmap = colormaps["YlGn"]
     positive_cmap.set_under("white")
 
     # Initialize Plot data
@@ -413,7 +413,7 @@ def plot_correlation_space(
 
     # Colour map
     t_points = len(t)
-    line_cmap = cm.get_cmap("jet", t_points)
+    line_cmap = colormaps["jet"].resampled(t_points)
     line_colors = [colors.to_hex(line_cmap(k)) for k in range(t_points)]
 
     # Constant case
